@@ -1521,7 +1521,6 @@
               <span id="geolocStatus" style="font-size:0.78rem;color:var(--vert-rich);margin-left:8px;"></span>
             </div>
           </div>
-          <div class="field"><label for="pubExpireAt">Date et heure d’expiration (optionnel)</label><input type="datetime-local" id="pubExpireAt"><small>L’annonce ne sera plus visible après cette échéance.</small></div>
           <div class="field" id="pubCertifWrap" style="display:none;">
             <label for="pubCertif">Certification(s) du produit ou de l'unité de transformation</label>
             <input type="text" id="pubCertif" placeholder="Ex : Autorisation ABSSA, Label bio, HACCP, ISO 22000, Certificat sanitaire…">
@@ -1723,7 +1722,8 @@
             <div class="field"><label for="formLieuFormation">Lieu de formation</label><input type="text" id="formLieuFormation" placeholder="Ex: Cotonou, Abomey-Calavi"></div>
           </div>
           <div class="field"><label for="formTypeCulture">Type de culture</label><input type="text" id="formTypeCulture" placeholder="Ex: Maïs, Manioc, Maraîchage"></div>
-          <div class="field"><label for="formContenu">Contenu</label><textarea id="formContenu" required style="min-height:160px;"></textarea></div>
+          <div class="field"><label for="formPrix">Prix (optionnel)</label><input type="text" id="formPrix" placeholder="Ex : 5 000 FCFA, gratuit, à partir de 10 000 FCFA"></div>
+          <div class="field"><label for="formContenu">Description / contenu</label><textarea id="formContenu" required style="min-height:160px;"></textarea></div>
           <div class="field"><label for="formImageCouverture">Photos de la formation</label><input type="file" id="formImageCouverture" multiple accept="image/*"></div>
           <div class="field"><label for="formMedia">Photo ou vidéo (optionnel)</label><input type="file" id="formMedia" accept="image/*,video/*"></div>
           <button type="submit" class="btn-main" id="btnFormationSubmit">Publier</button>
@@ -1801,6 +1801,10 @@
             <button type="submit" class="btn-main" style="margin-top:12px;">Envoyer la suggestion</button>
             <div class="msg" id="msgSuggestion"></div>
           </form>
+        </div>
+        <div class="card" style="margin-bottom:20px;">
+          <h3 style="margin-bottom:14px;">Mes suggestions</h3>
+          <div id="mesSuggestionsContainer"><div class="empty state-loading">Chargement…</div></div>
         </div>
         <div class="card" id="carteStatutVerifie" style="margin-bottom:20px;border-color:#A7D7AD;background:#F4FAF5;">
           <h3 style="margin-bottom:14px;">Compte vérifié</h3>
@@ -2246,7 +2250,13 @@
           </div>
           <style>
             @media (max-width: 560px){
-              .affluence-chart-card .affluence-chart-wrap{height:180px!important;}
+              #affluenceCards{grid-template-columns:1fr!important;}
+              #view-stats .app-main{padding-left:12px!important;padding-right:12px!important;}
+              #view-stats .card{min-width:0;width:100%;}
+              #view-stats [style*="grid-template-columns:1.5fr"]{grid-template-columns:1fr!important;}
+              #view-stats #statsCards{grid-template-columns:1fr!important;}
+              .affluence-chart-card .affluence-chart-wrap{height:220px!important;width:100%!important;}
+              #affluenceChart{max-width:100%!important;}
             }
           </style>
           <div class="card" style="margin:0;">
@@ -2414,7 +2424,7 @@
       bandeau = document.createElement('div');
       bandeau.id = 'bandeauHorsLigne';
       bandeau.style.cssText = 'display:none;position:sticky;top:0;z-index:9999;background:var(--rouge);color:#fff;text-align:center;padding:8px 12px;font-size:0.85rem;font-family:var(--font-principale);';
-      bandeau.textContent = '📡 Vous êtes hors connexion — certaines informations peuvent être obsolètes.';
+      bandeau.textContent = 'Vous êtes hors connexion, affichage des données enregistrées';
       document.body.prepend(bandeau);
     }
     bandeau.style.display = navigator.onLine ? 'none' : 'block';
@@ -2515,7 +2525,7 @@
     let sinceCompte = isoSince('compte');
 
     const results = await Promise.all([
-      badgeCount(sb.from('publications').select('id', { count: 'exact', head: true }).eq('approuve', true).eq('statut_moderation', 'publiee').or(`expire_at.is.null,expire_at.gt.${new Date().toISOString()}`).gte('created_at', sinceAnnonce)),
+      badgeCount(sb.from('publications').select('id', { count: 'exact', head: true }).eq('approuve', true).eq('statut_moderation', 'publiee').gte('created_at', sinceAnnonce)),
       badgeCount(sb.from('prix_marche').select('id', { count: 'exact', head: true }).eq('approuve', true).gte('created_at', sincePrix)),
       badgeCount(sb.from('formations').select('id', { count: 'exact', head: true }).gte('created_at', sinceFormation)),
       badgeCount(sb.from('forum_sujets').select('id', { count: 'exact', head: true }).gte('created_at', sinceForum)),
@@ -2529,7 +2539,7 @@
       })(),
       (async () => {
         if(!user) return 0;
-        const { count, error } = await sb.from('suggestions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('updated_at', sinceSuggestions);
+        const { count, error } = await sb.from('suggestions').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('reponse_non_lue', true);
         return error ? 0 : (count || 0);
       })(),
       (async () => {
@@ -2538,7 +2548,7 @@
         const [verification, profile, messages] = await Promise.all([
           sb.from('profiles').select('id').eq('id', user.id).in('compte_approuve', [false]).in('compte_rejete', [true]).limit(1),
           sb.from('profiles').select('id, prenom, nom, telephone, domaine, type_acteur').eq('id', user.id).maybeSingle(),
-          sb.from('messages').select('id', { count: 'exact', head: true }).eq('to_user', user.id).gte('created_at', sinceCompte)
+          sb.from('messages').select('id', { count: 'exact', head: true }).eq('to_user', user.id).eq('lu', false).gte('created_at', sinceCompte)
         ]);
         if(!verification.error && verification.data && verification.data.length) count++;
         const p = profile.data;
@@ -2605,6 +2615,7 @@
     if(name === 'formations') loadFormations();
     if(name === 'moderation'){ loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); }
     if(name === 'suggestions'){ loadSuggestions(); }
+    if(name === 'compte'){ loadMesSuggestions(); }
     if(name === 'forums'){ loadSujets(); demarrerAutoRefresh(rafraichirSujetsAutomatiquement); }
     if(name === 'institutionnel') loadContactsInstitutionnels();
     if(name === 'membres') loadMembres();
@@ -2958,10 +2969,12 @@
       if(profile && profile.is_verified){
         verificationEtat.innerHTML = '<span class="verified-badge verified-badge--large">🛡️ Compte Vérifié</span>';
         verificationBouton.style.display = 'none';
+        document.getElementById('btn-badge-deja-paye').style.display = 'none';
         document.getElementById('avantageVerificationCompte').textContent = 'Votre badge vérifié est actif : vos partenaires voient votre profil comme plus fiable.';
       } else {
         verificationEtat.innerHTML = '<span style="display:inline-block;padding:6px 10px;border-radius:999px;background:#FFF2DB;color:#8A5A00;font-weight:700;">Compte non vérifié</span>';
         verificationBouton.style.display = 'inline-block';
+        document.getElementById('btn-badge-deja-paye').style.display = 'inline-block';
         document.getElementById('avantageVerificationCompte').textContent = 'Demandez la vérification pour augmenter votre crédibilité.';
       }
       if(profile){
@@ -3082,6 +3095,7 @@
     publicationsEnChargement = true;
     dernierChargementPublications = Date.now();
     try{
+      await purgerAnciennesAnnonces();
       await chargerPublications(silencieux);
     } finally {
       publicationsEnChargement = false;
@@ -3093,6 +3107,21 @@
       }
     }
   }
+  async function purgerAnciennesAnnonces(){
+    if(!currentProfile || !currentProfile.is_admin) return;
+    const limite180Jours = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: anciennes, error } = await sb.from('publications').select('id').lt('created_at', limite180Jours).limit(500);
+    if(error || !anciennes?.length) return;
+    await sb.from('publications').delete().in('id', anciennes.map(item => item.id));
+  }
+
+  function sauvegarderCacheLocal(key, value){
+    try{ localStorage.setItem(key, JSON.stringify({ savedAt: new Date().toISOString(), value })); }catch(error){ console.warn('Cache local indisponible', error); }
+  }
+  function lireCacheLocal(key){
+    try{ const cached = JSON.parse(localStorage.getItem(key)); return cached?.value || null; }catch(error){ return null; }
+  }
+
   async function chargerPublications(silencieux){
     const container = document.getElementById('pubListContainer');
     const pagination = document.getElementById('pubPagination');
@@ -3104,7 +3133,8 @@
       container.dataset.avisHandlerAttached = 'true';
     }
     if(!silencieux) container.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
-    let query = sb.from('publications').select('*, profiles(prenom, nom, telephone, type_acteur, is_verified, rating_avg, rating_count)', { count: 'exact' }).eq('approuve', true).eq('statut_moderation', 'publiee').or(`expire_at.is.null,expire_at.gt.${new Date().toISOString()}`).order('created_at', { ascending: false });
+    const limite180Jours = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    let query = sb.from('publications').select('*, profiles(prenom, nom, telephone, type_acteur, is_verified, rating_avg, rating_count)', { count: 'exact' }).eq('approuve', true).eq('statut_moderation', 'publiee').gte('created_at', limite180Jours).order('created_at', { ascending: false });
     if(typeAnnonceActuel !== 'toutes') query = query.eq('type_annonce', typeAnnonceActuel);
     const cat = document.getElementById('filterCategorie').value;
     const statut = document.getElementById('filterStatut').value;
@@ -3115,7 +3145,17 @@
     if(search) query = query.or(`titre.ilike.%${search}%,description.ilike.%${search}%,localisation.ilike.%${search}%`);
     const debut = (pageActuelle - 1) * limiteAnnoncesPubliques;
     const { data, error, count } = await query.range(debut, debut + limiteAnnoncesPubliques - 1);
-    if(error){ pagination.hidden = true; container.innerHTML = '<div class="empty state-error"><h3>Erreur de chargement</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
+    if(error){
+      pagination.hidden = true;
+      const cached = lireCacheLocal('rfu_publications_cache');
+      if(cached){
+        container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + cached.map(p => `<div class="pub-card"><h3>${escapeHtml(p.titre)}</h3><p>${escapeHtml(p.description || '')}</p></div>`).join('');
+      }else{
+        container.innerHTML = '<div class="empty state-error"><h3>Erreur de chargement</h3><p>' + escapeHtml(error.message) + '</p></div>';
+      }
+      return;
+    }
+    sauvegarderCacheLocal('rfu_publications_cache', data || []);
     totalPages = Math.max(1, Math.ceil((count ?? data?.length ?? 0) / limiteAnnoncesPubliques));
     if(pageActuelle > totalPages){
       pageActuelle = totalPages;
@@ -3134,7 +3174,7 @@
       const certifBadge = p.certification ? ' <span class="pub-statut" style="background:#E6F1E6;color:var(--vert-rich);">✅ ' + escapeHtml(p.certification) + '</span>' : '';
       const statutClass = !p.approuve ? 'reserve' : (p.statut === 'reserve' ? 'reserve' : (p.statut === 'ecoule' ? 'ecoule' : ''));
       const statutLabel = !p.approuve ? 'En attente de validation' : (p.statut === 'reserve' ? 'Réservé' : (p.statut === 'ecoule' ? 'Écoulé' : 'Disponible'));
-      const expirationHtml = p.expire_at ? htmlExpiration(p.expire_at, 'publication') : '';
+      const expirationHtml = '';
       const photoHtml = galleryHtml(p, 300);
       const ecoBadge = p.eco_responsable ? '<span class="pub-statut" style="background:#E6F1E6;color:var(--vert-rich);margin-left:6px;">🌱 Éco-responsable</span>' : '';
       const vendeurId = p.user_id;
@@ -3142,7 +3182,10 @@
       const average = Number(p.profiles?.rating_avg || 0);
       const ratingCount = Number(p.profiles?.rating_count || 0);
       const ratingBadge = ratingCount ? ` <span style="color:#a26a00;">${starsHtml(average)} (${ratingCount})</span>` : '';
-      const contactBtn = vendeurId ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button class="btn-small pub-contact-btn" onclick="ouvrirChat('${vendeurId}', '${escapeHtml((p.profiles?.prenom || '') + ' ' + (p.profiles?.nom || ''))}')">Envoyer message</button><button class="btn-outline-small pub-contact-btn" onclick="demanderAppel('${vendeurId}', '${escapeHtml(p.localisation || '')}')">Appeler</button></div>` : '';
+      const vendeurTelephone = (p.profiles?.telephone || '').replace(/[^0-9]/g, '');
+      const whatsappPhone = vendeurTelephone.startsWith('229') ? vendeurTelephone : (vendeurTelephone ? '229' + vendeurTelephone : '');
+      const whatsappText = encodeURIComponent(`Bonjour ${((p.profiles?.prenom || '') + ' ' + (p.profiles?.nom || '')).trim()}, je suis intéressé par votre annonce « ${p.titre} » sur Rĩch Farm Unity.`);
+      const contactBtn = vendeurId ? `<div class="annonce-contact-actions" style="display:flex;flex-direction:column;gap:6px;margin-top:12px;">${whatsappPhone ? `<a class="btn-main pub-contact-btn" href="https://wa.me/${whatsappPhone}?text=${whatsappText}" target="_blank" rel="noopener noreferrer">Contacter sur WhatsApp</a>` : `<button class="btn-main pub-contact-btn" type="button" disabled style="opacity:.55;cursor:not-allowed;">Contacter sur WhatsApp</button>`}<button type="button" class="btn-link-interne" onclick="ouvrirChat('${vendeurId}', '${escapeHtml((p.profiles?.prenom || '') + ' ' + (p.profiles?.nom || ''))}')">ou envoyer un message interne</button></div>` : '';
       const shareUrl = `https://richfarmunity.com/share?id=${p.id}`;
       const estAchat = p.type_annonce === 'achat';
       const typeAnnonceLabel = estAchat ? 'JE CHERCHE À ACHETER' : 'JE VENDS';
@@ -3272,7 +3315,7 @@
     if(!currentUser) return;
     const { data, error } = await sb.from('publications').select('*').eq('id', id).eq('user_id', currentUser.id).maybeSingle();
     if(error || !data){ alert('Impossible de charger cette annonce pour modification.'); return; }
-    if(data.statut === 'expiree' || (data.expire_at && new Date(data.expire_at).getTime() <= Date.now())){
+    if(data.statut === 'expiree' || (data.created_at && (Date.now() - new Date(data.created_at).getTime()) > 180 * 24 * 60 * 60 * 1000)){
       alert('Une annonce expirée ne peut plus être modifiée.');
       return;
     }
@@ -3291,7 +3334,6 @@
     document.getElementById('pubDescription').value = data.description || '';
     document.getElementById('pubCertif').value = data.certification || '';
     document.getElementById('pubEcoResponsable').checked = Boolean(data.eco_responsable);
-    document.getElementById('pubExpireAt').value = data.expire_at ? new Date(new Date(data.expire_at).getTime() - new Date(data.expire_at).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
     choisirTypeAnnonce(data.type_annonce || 'vente');
     document.getElementById('pubModeTexteBtn').click();
     document.getElementById('msgPublication').innerHTML = '';
@@ -3326,7 +3368,7 @@
     }
     container.innerHTML = data.map(p => {
       let statutLabel, statutClass;
-      const expiree = p.statut === 'expiree' || (p.expire_at && new Date(p.expire_at).getTime() <= Date.now());
+      const expiree = p.created_at && (Date.now() - new Date(p.created_at).getTime()) > 180 * 24 * 60 * 60 * 1000;
       if(expiree){ statutLabel = 'Expirée'; statutClass = 'ecoule'; }
       else if(p.rejete){ statutLabel = 'Rejetée'; statutClass = 'ecoule'; }
       else if(!p.approuve){ statutLabel = 'En attente de validation'; statutClass = 'reserve'; }
@@ -3339,7 +3381,7 @@
         : (!p.rejete && p.approuve && statutLabel === 'Statut commercial non reconnu' ? `<div class="mes-annonce-status"><span>${statutLabel} : ${escapeHtml(String(p.statut))}</span></div>` : '');
       const statutMessage = messageStatut && p.id === messageAnnonceId ? `<p class="mes-annonce-status-message" role="alert">${escapeHtml(messageStatut)}</p>` : '';
       const editButton = !expiree && !p.rejete ? `<button type="button" class="btn-outline-small" onclick="modifierAnnonce('${escapeHtml(p.id)}')">Modifier</button>` : '';
-      return `<div class="pub-card"><div class="pub-top"><div><span class="pub-tag">${escapeHtml(p.categorie)}</span><h3>${escapeHtml(p.titre)}</h3></div><span class="pub-statut ${statutClass}">${statutLabel}</span></div>${photoHtml}${p.expire_at ? htmlExpiration(p.expire_at, 'owner-publication') : ''}<div class="pub-footer">Publié le ${date}</div>${statutControl}${statutMessage}<div class="mes-annonce-actions">${editButton}<button type="button" class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerAnnonce('${escapeHtml(p.id)}')">Supprimer</button></div></div>`;
+      return `<div class="pub-card"><div class="pub-top"><div><span class="pub-tag">${escapeHtml(p.categorie)}</span><h3>${escapeHtml(p.titre)}</h3></div><span class="pub-statut ${statutClass}">${statutLabel}</span></div>${photoHtml}<div class="pub-footer">Publié le ${date}</div>${statutControl}${statutMessage}<div class="mes-annonce-actions">${editButton}<button type="button" class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerAnnonce('${escapeHtml(p.id)}')">Supprimer</button></div></div>`;
     }).join('');
     demarrerCompteARebours();
   }
@@ -3679,7 +3721,8 @@
       }).addTo(carteLeaflet);
     }
     const categorie = document.getElementById('filterCarteCategorie').value;
-    let query = sb.from('publications').select('id,titre,prix,localisation,categorie,latitude,longitude,photo_url,photos').eq('approuve', true).eq('statut_moderation', 'publiee').or(`expire_at.is.null,expire_at.gt.${new Date().toISOString()}`).not('latitude', 'is', null).not('longitude', 'is', null);
+    const limite180JoursCarte = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    let query = sb.from('publications').select('id,titre,prix,localisation,categorie,latitude,longitude,photo_url,photos').eq('approuve', true).eq('statut_moderation', 'publiee').gte('created_at', limite180JoursCarte).not('latitude', 'is', null).not('longitude', 'is', null);
     if(categorie) query = query.eq('categorie', categorie);
     const { data, error } = await query;
 
@@ -3958,9 +4001,15 @@
       const auteur = profil ? (profil.prenom + ' ' + profil.nom) : 'Utilisateur';
       const date = s.created_at ? new Date(s.created_at).toLocaleDateString('fr-FR') : '';
       const statutColor = s.statut === 'traite' ? 'var(--vert-rich)' : (s.statut === 'lu' ? 'var(--or)' : 'var(--encre-douce)');
+      const reponseHtml = s.reponse_admin ? `<div style="margin-top:12px;padding:12px;border-left:3px solid var(--vert-rich);background:#F4F8F2;border-radius:8px;"><strong>Réponse de l’admin</strong><p style="margin-top:6px;">${escapeHtml(s.reponse_admin)}</p></div>` : '';
       return `<div class="pub-card">
         <p class="desc">${escapeHtml(s.contenu)}</p>
+        ${reponseHtml}
         <div class="pub-footer">Par ${escapeHtml(auteur)}${profil && profil.telephone ? ' · ' + escapeHtml(profil.telephone) : ''} · ${date} · <span style="color:${statutColor};font-weight:600;">${escapeHtml(s.statut)}</span></div>
+        <div style="margin-top:10px;">
+          <textarea id="reponse-admin-${s.id}" placeholder="Répondre à cette suggestion…" style="width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--bordure);border-radius:8px;">${escapeHtml(s.reponse_admin || '')}</textarea>
+          <button class="btn-main" style="margin-top:8px;width:100%;" onclick="repondreSuggestion('${s.id}')">Envoyer la réponse</button>
+        </div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-outline-small" onclick="changerStatutSuggestion('${s.id}', 'lu')">Marquer comme lu</button>
           <button class="btn-outline-small" onclick="changerStatutSuggestion('${s.id}', 'traite')">Marquer comme traité</button>
@@ -3969,6 +4018,33 @@
       </div>`;
     }).join('');
   }
+  window.repondreSuggestion = async function(id){
+    if(!currentProfile || !currentProfile.is_admin) return;
+    const textarea = document.getElementById('reponse-admin-' + id);
+    const reponse = textarea ? textarea.value.trim() : '';
+    if(!reponse){ alert('Écrivez une réponse avant l’envoi.'); return; }
+    const { data: suggestion, error } = await sb.from('suggestions').update({ reponse_admin: reponse, reponse_at: new Date().toISOString(), reponse_by: currentUser.id, reponse_non_lue: true, statut: 'traite' }).eq('id', id).select('id,user_id').maybeSingle();
+    if(error){ alert(error.message); return; }
+    await loadSuggestions();
+    refreshBadges();
+  };
+
+  async function loadMesSuggestions(){
+    const container = document.getElementById('mesSuggestionsContainer');
+    if(!container || !currentUser) return;
+    const { data, error } = await sb.from('suggestions').select('*').eq('user_id', currentUser.id).order('created_at', { ascending:false });
+    if(error){ container.innerHTML = '<div class="empty state-error">Impossible de charger vos suggestions.</div>'; return; }
+    if(!data?.length){ container.innerHTML = '<div class="empty state-empty">Aucune suggestion envoyée.</div>'; return; }
+    container.innerHTML = data.map(s => {
+      const date = s.created_at ? new Date(s.created_at).toLocaleString('fr-FR') : '';
+      const reponse = s.reponse_admin ? `<div class="suggestion-reponse" style="margin-top:10px;padding:12px;border-left:3px solid var(--vert-rich);background:#F4F8F2;border-radius:8px;"><strong>L’admin a répondu à votre suggestion</strong><p style="margin-top:6px;">${escapeHtml(s.reponse_admin)}</p></div>` : '<p style="margin-top:10px;color:var(--encre-douce);">En attente de réponse.</p>';
+      return `<div class="pub-card"><p>${escapeHtml(s.contenu)}</p><div class="pub-footer">${escapeHtml(date)}</div>${reponse}</div>`;
+    }).join('');
+    const unreadIds = data.filter(s => s.reponse_non_lue).map(s => s.id);
+    if(unreadIds.length) await sb.from('suggestions').update({ reponse_non_lue:false }).in('id', unreadIds).eq('user_id', currentUser.id);
+    refreshBadges();
+  }
+
   window.changerStatutSuggestion = async function(id, statut){
     await sb.from('suggestions').update({ statut }).eq('id', id);
     loadSuggestions();
@@ -4119,11 +4195,6 @@
     e.preventDefault();
     if(!currentUser){ showMsg('msgPublication', 'Connectez-vous pour publier une annonce.', 'error'); return; }
     const editId = document.getElementById('pubEditId').value;
-    const expireAtValue = document.getElementById('pubExpireAt').value;
-    if(expireAtValue && new Date(expireAtValue).getTime() <= Date.now()){
-      showMsg('msgPublication', 'La date et l’heure d’expiration doivent être dans le futur.', 'error');
-      return;
-    }
     const btn = document.getElementById('btnPublier');
     btn.disabled = true;
 
@@ -4183,7 +4254,6 @@
       audio_url: audio_url,
       certification: document.getElementById('pubCertif').value.trim() || null,
       eco_responsable: document.getElementById('pubEcoResponsable').checked,
-      expire_at: expireAtValue ? new Date(expireAtValue).toISOString() : null,
       photo_url: photo_url,
       photos: photos,
       latitude: document.getElementById('pubLatitude').value ? parseFloat(document.getElementById('pubLatitude').value) : null,
@@ -4325,12 +4395,14 @@
   async function loadExpiredPublications(){
     const container = document.getElementById('expiredPublicationsContainer');
     if(!container) return;
-    const { data, error } = await sb.from('publications').select('*, profiles(prenom, nom, telephone, type_acteur)').eq('approuve', true).not('expire_at', 'is', null).lte('expire_at', new Date().toISOString()).order('expire_at', { ascending: false });
+    const limite180Jours = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    const { data, error } = await sb.from('publications').select('*, profiles(prenom, nom, telephone, type_acteur)').eq('approuve', true).lt('created_at', limite180Jours).order('created_at', { ascending: false });
     if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
     if(!data || !data.length){ container.innerHTML = '<div class="empty state-empty"><h3>Aucune publication expirée</h3></div>'; return; }
     container.innerHTML = data.map(p => {
       const auteur = p.profiles ? `${p.profiles.prenom || ''} ${p.profiles.nom || ''}`.trim() : 'Utilisateur';
-      return `<div class="pub-card"><div class="pub-top"><div><span class="pub-tag">${escapeHtml(p.categorie)}</span><h3>${escapeHtml(p.titre)}</h3></div><span class="pub-statut ecoule">Expirée</span></div>${htmlExpiration(p.expire_at, 'expired-publication')}<div class="pub-footer">Publié par ${escapeHtml(auteur)}</div></div>`;
+      const dateCreation = p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : 'Date inconnue';
+      return `<div class="pub-card"><div class="pub-top"><div><span class="pub-tag">${escapeHtml(p.categorie)}</span><h3>${escapeHtml(p.titre)}</h3></div><span class="pub-statut ecoule">+ de 180 jours</span></div><div class="pub-footer">Publié par ${escapeHtml(auteur)} · Publiée le ${escapeHtml(dateCreation)}</div></div>`;
     }).join('');
     demarrerCompteARebours();
   }
@@ -4672,6 +4744,12 @@
         ? 'background:#FBE9E7;color:var(--rouge);border-color:#F3B7B0;'
         : (estSuspendu ? 'background:#FBF0DC;color:var(--or-fonce);' : 'background:#E6F1E6;color:var(--vert-rich);');
       const date = p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '';
+      const phoneDigits = (p.telephone || '').replace(/[^0-9]/g, '');
+      const whatsappNumber = phoneDigits ? (phoneDigits.startsWith('229') ? phoneDigits : '229' + phoneDigits) : '';
+      const whatsappText = encodeURIComponent('Bonjour ' + (((p.prenom || '') + ' ' + (p.nom || '')).trim() || ''));
+      const whatsappBtn = whatsappNumber
+        ? `<a class="btn-main" href="https://wa.me/${whatsappNumber}?text=${whatsappText}" target="_blank" rel="noopener noreferrer">Contacter sur WhatsApp</a>`
+        : `<button class="btn-outline-small" type="button" disabled style="opacity:.55;cursor:not-allowed;">Numéro non disponible</button>`;
       const actions = estBanni
         ? `<button class="btn-outline-small" onclick="reactiverCompte('${p.id}')">Réactiver quand même</button>`
         : estSuspendu
@@ -4686,6 +4764,7 @@
         </div>
         <div class="pub-footer">Inscrit le ${date}${p.is_admin ? ' · Administrateur' : ''}</div>
         <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:0.86rem;"><input type="checkbox" ${p.is_verified ? 'checked' : ''} onchange="changerVerification('${p.id}', this.checked)"> Compte vérifié</label>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">${whatsappBtn}</div>
         ${!p.is_admin ? `<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">${actions}</div>` : ''}
       </div>`;
     }).join('');
@@ -5024,7 +5103,13 @@
       if(!automatique) rechargementFormationsAutomatique = false;
       return;
     }
-    if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur de chargement</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
+    if(error){
+      const cached = lireCacheLocal('rfu_formations_cache');
+      if(cached){ container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + cached.map(f => `<div class="formation-card"><h3>${escapeHtml(f.titre)}</h3><p>${escapeHtml(f.description || f.contenu || '')}</p></div>`).join(''); }
+      else container.innerHTML = '<div class="empty state-error"><h3>Erreur de chargement</h3><p>' + escapeHtml(error.message) + '</p></div>';
+      return;
+    }
+    sauvegarderCacheLocal('rfu_formations_cache', data || []);
     if(!data || data.length === 0){ container.innerHTML = '<div class="empty state-empty"><h3>Aucune formation publiée pour le moment</h3></div>'; return; }
     container.innerHTML = data.map(f => {
       let mediaHtml = '';
@@ -5046,8 +5131,9 @@
       const shareText = `🌾 ${f.titre}\n\n${f.contenu}\n\nVoir plus sur Rĩch Farm Unity :\n${shareUrl}`;
       const shareBtn = `<a href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" class="btn-outline-small" style="display:inline-block;margin-top:12px;">📤 Partager sur WhatsApp</a>`;
       const adminBtns = (currentProfile && currentProfile.is_admin) ? `<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;"><button class="btn-outline-small" onclick="modifierFormation('${f.id}')">Modifier</button><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerFormation('${f.id}')">Supprimer</button></div>` : '';
-      const infosFormation = [f.type_formation ? '<span><strong>Type :</strong> ' + escapeHtml(f.type_formation) + '</span>' : '', f.lieu_formation ? '<span><strong>Lieu :</strong> ' + escapeHtml(f.lieu_formation) + '</span>' : '', f.type_culture ? '<span><strong>Culture :</strong> ' + escapeHtml(f.type_culture) + '</span>' : ''].filter(Boolean).join(' · ');
-      return `<div class="formation-card"><span class="eyebrow">Rĩch Farm Unity</span><h3>${escapeHtml(f.titre)}</h3>${infosFormation ? '<div class="formation-info pub-meta" style="margin-top:10px;">' + infosFormation + '</div>' : ''}<div class="formation-content">${formatLongText(f.contenu)}</div>${mediaHtml}${shareBtn}${adminBtns}</div>`;
+      const infosFormation = [f.type_formation ? '<span><strong>Type :</strong> ' + escapeHtml(f.type_formation) + '</span>' : '', f.lieu_formation ? '<span><strong>Lieu :</strong> ' + escapeHtml(f.lieu_formation) + '</span>' : '', f.type_culture ? '<span><strong>Culture :</strong> ' + escapeHtml(f.type_culture) + '</span>' : '', f.prix ? '<span><strong>Prix :</strong> ' + escapeHtml(f.prix) + '</span>' : ''].filter(Boolean).join(' · ');
+      const descriptionFormation = f.description || f.contenu;
+      return `<div class="formation-card"><span class="eyebrow">Rĩch Farm Unity</span><h3>${escapeHtml(f.titre)}</h3>${infosFormation ? '<div class="formation-info pub-meta" style="margin-top:10px;">' + infosFormation + '</div>' : ''}<div class="formation-content">${formatLongText(descriptionFormation)}</div>${mediaHtml}${shareBtn}${adminBtns}</div>`;
     }).join('');
   }
 
@@ -5062,7 +5148,8 @@
     if(error || !data) return;
     document.getElementById('formationEditId').value = data.id;
     document.getElementById('formTitre').value = data.titre;
-    document.getElementById('formContenu').value = data.contenu;
+    document.getElementById('formContenu').value = data.description || data.contenu;
+    document.getElementById('formPrix').value = data.prix || '';
     document.getElementById('formTypeFormation').value = data.type_formation || '';
     document.getElementById('formLieuFormation').value = data.lieu_formation || '';
     document.getElementById('formTypeCulture').value = data.type_culture || '';
@@ -5451,9 +5538,15 @@
 
   document.getElementById('formFormation').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if(!currentUser){ return; }
+    if(!currentUser){ showMsg('msgFormation', 'Connectez-vous avec un compte administrateur.', 'error'); return; }
     const btn = e.target.querySelector('button[type="submit"]');
     btn.disabled = true;
+
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if(sessionError || !sessionData.session?.user){ showMsg('msgFormation', 'Session expirée. Reconnectez-vous.', 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
+    const authenticatedUser = sessionData.session.user;
+    const { data: adminProfile, error: profileError } = await sb.from('profiles').select('id, is_admin').eq('id', authenticatedUser.id).maybeSingle();
+    if(profileError || !adminProfile || adminProfile.is_admin !== true){ showMsg('msgFormation', 'Votre profil n\'a pas les droits administrateur requis.', 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
 
     let media_url = null;
     let media_type = null;
@@ -5482,23 +5575,13 @@
     const coverFiles = Array.from(document.getElementById('formImageCouverture').files);
     if(coverFiles.length){
       btn.textContent = 'Envoi des photos…';
-      const { data: buckets, error: bucketsError } = await sb.storage.listBuckets();
-      if(bucketsError){ showMsg('msgFormation', 'Erreur stockage : ' + bucketsError.message, 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
-      const formationsBucket = buckets && buckets.find(bucket => bucket.name === 'formations');
-      if(!formationsBucket){
-        const { error: bucketError } = await sb.storage.createBucket('formations', { public: true });
-        if(bucketError && !/already exists/i.test(bucketError.message)){ showMsg('msgFormation', 'Erreur bucket : ' + bucketError.message, 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
-      } else if(formationsBucket.public === false){
-        const { error: bucketError } = await sb.storage.updateBucket('formations', { public: true });
-        if(bucketError){ showMsg('msgFormation', 'Erreur du bucket : ' + bucketError.message, 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
-      }
       for(let i = 0; i < coverFiles.length; i++){
         const compressedCover = await compressImage(coverFiles[i]);
         const ext = (compressedCover.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase();
         const coverPath = currentUser.id + '/photos/' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2) + '.' + ext;
-        const { error: coverUploadError } = await sb.storage.from('formations').upload(coverPath, compressedCover, { contentType: compressedCover.type, cacheControl: '3600', upsert: false });
+        const { error: coverUploadError } = await sb.storage.from('formations-media').upload(coverPath, compressedCover, { contentType: compressedCover.type, cacheControl: '3600', upsert: false });
         if(coverUploadError){ showMsg('msgFormation', 'Erreur photo : ' + coverUploadError.message, 'error'); btn.disabled = false; btn.textContent = 'Publier'; return; }
-        const { data: coverData } = sb.storage.from('formations').getPublicUrl(coverPath);
+        const { data: coverData } = sb.storage.from('formations-media').getPublicUrl(coverPath);
         if(coverData && coverData.publicUrl) formationImages.push(coverData.publicUrl);
       }
       image_url = formationImages[0] || null;
@@ -5509,6 +5592,8 @@
     const payload = {
       titre: document.getElementById('formTitre').value.trim(),
       contenu: document.getElementById('formContenu').value.trim(),
+      description: document.getElementById('formContenu').value.trim(),
+      prix: document.getElementById('formPrix').value.trim() || null,
       type_formation: document.getElementById('formTypeFormation').value,
       lieu_formation: document.getElementById('formLieuFormation').value.trim(),
       type_culture: document.getElementById('formTypeCulture').value.trim()
@@ -5530,7 +5615,17 @@
       error = res.error;
     }
     if(error){ showMsg('msgFormation', error.message, 'error'); }
-    else { showMsg('msgFormation', editId ? 'Formation modifiée !' : 'Formation publiée !', 'success'); e.target.reset(); document.getElementById('formationEditId').value = ''; refreshBadges(); setTimeout(() => showView('formations'), 900); }
+    else {
+      showMsg('msgFormation', editId ? 'Formation modifiée !' : 'Formation publiée !', 'success');
+      e.target.reset();
+      document.getElementById('formationEditId').value = '';
+      document.getElementById('formPrix').value = '';
+      document.getElementById('formationFormTitle').textContent = 'Publier une formation';
+      document.getElementById('btnFormationSubmit').textContent = 'Publier';
+      refreshBadges();
+      await loadFormations();
+      showView('formations');
+    }
     btn.disabled = false;
     btn.textContent = 'Publier';
   });
@@ -5747,6 +5842,7 @@
   let prixHistoryChartInstance = null;
   let chatInterlocuteur = null;
   let chatPolling = null;
+  let chatRealtimeChannel = null;
   let appelInterlocuteur = null;
   let appelPage = '';
 
@@ -5781,23 +5877,32 @@
     document.getElementById('chatBackdrop').style.display = 'flex';
     await chargerMessages();
     if(chatPolling) clearInterval(chatPolling);
-    chatPolling = setInterval(chargerMessages, 3000);
+    chatPolling = setInterval(chargerMessages, 5000);
+    if(chatRealtimeChannel) sb.removeChannel(chatRealtimeChannel);
+    const moi = window.currentUser.id;
+    chatRealtimeChannel = sb.channel('chat-' + moi + '-' + interlocuteur)
+      .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages', filter:`to_user=eq.${moi}` }, payload => {
+        if(payload.new && (payload.new.from_user === interlocuteur || payload.new.to_user === interlocuteur)) chargerMessages();
+        refreshBadges();
+      })
+      .subscribe();
   }
-  function fermerChat(){ document.getElementById('chatBackdrop').style.display='none'; if(chatPolling) clearInterval(chatPolling); }
+  function fermerChat(){ document.getElementById('chatBackdrop').style.display='none'; if(chatPolling) clearInterval(chatPolling); if(chatRealtimeChannel){ sb.removeChannel(chatRealtimeChannel); chatRealtimeChannel=null; } }
   async function chargerMessages(){
     if(!chatInterlocuteur || !window.currentUser) return;
     const moi = window.currentUser.id;
     const {data, error} = await sb.from('messages').select('*').or(`and(from_user.eq.${moi},to_user.eq.${chatInterlocuteur}),and(from_user.eq.${chatInterlocuteur},to_user.eq.${moi})`).order('created_at', {ascending:true});
     const zone = document.getElementById('chatMessages');
     if(error){ zone.innerHTML = '<div class="empty state-error">Messagerie indisponible</div>'; return; }
-    zone.innerHTML = (data || []).map(m => `<div style="max-width:78%;margin:8px 0;padding:10px 12px;border-radius:12px;${m.from_user === moi ? 'margin-left:auto;background:#cfe8d4;' : 'background:white;'}"><div>${escapeHtml(m.message)}</div><small>${new Date(m.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small></div>`).join('');
+    zone.innerHTML = (data || []).map(m => `<div style="max-width:78%;margin:8px 0;padding:10px 12px;border-radius:12px;${m.from_user === moi ? 'margin-left:auto;background:#cfe8d4;' : 'background:white;'}"><div>${escapeHtml(m.content || '')}</div><small>${new Date(m.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small></div>`).join('');
+    await sb.from('messages').update({ lu:true }).eq('to_user', moi).eq('from_user', chatInterlocuteur).eq('lu', false);
     zone.scrollTop = zone.scrollHeight;
   }
   async function envoyerMessage(){
     const input = document.getElementById('chatInput');
     const message = input.value.trim();
     if(!message || !chatInterlocuteur || !window.currentUser) return;
-    const {error} = await sb.from('messages').insert({from_user:window.currentUser.id,to_user:chatInterlocuteur,message});
+    const {error} = await sb.from('messages').insert({from_user:window.currentUser.id,to_user:chatInterlocuteur,content:message,lu:false});
     if(error){ alert('Message non envoyé.'); return; }
     input.value=''; await chargerMessages();
   }

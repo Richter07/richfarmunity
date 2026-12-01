@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rfu-cache-v2';
+const CACHE_NAME = 'rfu-cache-v3';
 const OFFLINE_URL = '/';
 
 self.addEventListener('install', (event) => {
@@ -7,6 +7,8 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll([
         '/',
+        '/index.html',
+        '/manifest.json',
         'https://richfarmunity.com/icon-192.png'
       ]).catch(() => {
         // si un fichier manque, on continue quand même l'installation
