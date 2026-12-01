@@ -2191,6 +2191,10 @@
         <h2>Prix en attente de validation</h2>
       </div>
       <div id="moderationPrixContainer" class="pub-list"><div class="empty state-loading"><h3>Chargement…</h3></div></div>
+      <div class="page-head" style="margin-top:36px;">
+        <h2>Prix validés</h2>
+      </div>
+      <div id="prixValidesContainer" class="pub-list"><div class="empty state-loading"><h3>Chargement…</h3></div></div>
     </div>
   </div>
   <!-- ==================== VUE SUGGESTIONS (ADMIN) ==================== -->
@@ -2596,7 +2600,7 @@
         if(!currentProfile || !currentProfile.is_admin) return 0;
         const [annonces, prix, institutions] = await Promise.all([
           badgeCount(sb.from('publications').select('id', { count: 'exact', head: true }).eq('statut_moderation', 'en_attente')),
-          badgeCount(sb.from('prix_marche').select('id', { count: 'exact', head: true }).eq('approuve', false)),
+          badgeCount(sb.from('prix_marche').select('id', { count: 'exact', head: true }).eq('approuve', false).eq('rejete', false).eq('statut', 'en_attente')),
           badgeCount(sb.from('profiles').select('id', { count: 'exact', head: true }).eq('type_acteur', 'Membre d\'institution').eq('compte_approuve', false).eq('compte_rejete', false))
         ]);
         return annonces + prix + institutions;
@@ -2674,7 +2678,7 @@
       if(horsConnexion) afficherFormationsCache();
       else lancerChargeur(() => loadFormations());
     }
-    if(name === 'moderation') { if(horsConnexion) afficherEtatPageHorsConnexion('moderation'); else lancerChargeur(() => { loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); }); }
+    if(name === 'moderation') { if(horsConnexion) afficherEtatPageHorsConnexion('moderation'); else lancerChargeur(() => { loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); loadPrixValides(); }); }
     if(name === 'suggestions') { if(horsConnexion) afficherEtatPageHorsConnexion('suggestions'); else lancerChargeur(loadSuggestions); }
     if(name === 'compte'){
       if(horsConnexion) afficherProfilCache();
@@ -3931,13 +3935,16 @@
     const payload = {
       user_id: currentUser.id,
       filiere: filiere,
-      categorie: categorie,
+      categorie: categorieProduitPrix(produit, categorie),
       produit: produit,
       prix_min: parseFloat(document.getElementById('prixMin').value),
       prix_max: document.getElementById('prixMax').value ? parseFloat(document.getElementById('prixMax').value) : null,
       unite: document.getElementById('prixUnite').value,
       departement: document.getElementById('prixDepartement').value,
-      approuve: false
+      approuve: false,
+      rejete: false,
+      statut: 'en_attente',
+      is_validated: false
     };
     const { error } = await sb.from('prix_marche').insert(payload);
     if(error){ showMsg('msgPrixMarche', error.message, 'error'); }
@@ -3971,10 +3978,11 @@
     container.innerHTML = data.map(p => {
       const date = p.created_at ? new Date(p.created_at).toLocaleDateString('fr-FR') : '';
       const fourchette = p.prix_max ? `${p.prix_min} - ${p.prix_max} FCFA` : `${p.prix_min} FCFA`;
+      const categorieAffichee = categorieProduitPrix(p.produit, p.categorie);
       const auteurPrix = profilsPrix[p.user_id];
       const badgePrix = auteurPrix && auteurPrix.is_verified ? ' <span class="verified-badge">🛡️ Vérifié</span>' : '';
       return `<div class="pub-card">
-        <div class="pub-top"><div><span class="pub-tag">${escapeHtml(p.categorie)}</span><h3><button type="button" onclick="ouvrirHistoriquePrix('${escapeHtml(p.produit)}')" style="border:0;background:none;padding:0;color:var(--vert-nuit);cursor:pointer;text-align:left;font:inherit;">${escapeHtml(p.produit)}</button></h3></div></div>
+        <div class="pub-top"><div><span class="pub-tag">${escapeHtml(categorieAffichee)}</span><h3><button type="button" onclick="ouvrirHistoriquePrix('${escapeHtml(p.produit)}')" style="border:0;background:none;padding:0;color:var(--vert-nuit);cursor:pointer;text-align:left;font:inherit;">${escapeHtml(p.produit)}</button></h3></div></div>
         <div class="pub-meta"><span><strong>Prix :</strong> ${fourchette} / ${escapeHtml(p.unite)}</span><span><strong>Lieu :</strong> ${escapeHtml(p.departement)}</span></div>
         <div class="pub-footer">Mis à jour le ${date}${badgePrix}</div>
         <button class="btn-outline-small" style="margin-top:12px;" onclick="ouvrirHistoriquePrix('${escapeHtml(p.produit)}')">Voir l'évolution du prix</button>
@@ -4537,11 +4545,20 @@
     demarrerCompteARebours();
   }
 
+  function categorieProduitPrix(produit, categorieExistante=''){
+    const produitNormalise = (produit || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if(['sorgho','mais','riz','mil'].includes(produitNormalise)) return 'Céréales';
+    if(['oignon','tomate','piment','gombo','chou'].includes(produitNormalise)) return 'Légumes';
+    if(['igname','manioc','patate','patate douce'].includes(produitNormalise)) return 'Tubercules';
+    if(['haricot','soja','arachide','niebe','niebe'].includes(produitNormalise)) return 'Légumineuses';
+    return categorieExistante || 'Autre';
+  }
+
   async function loadModerationPrix(){
     const container = document.getElementById('moderationPrixContainer');
     if(!container) return;
     container.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
-    const { data: prixList, error } = await sb.from('prix_marche').select('*').order('created_at', { ascending: false });
+    const { data: prixList, error } = await sb.from('prix_marche').select('*').eq('approuve', false).eq('rejete', false).eq('statut', 'en_attente').order('created_at', { ascending: false });
     if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
     if(!prixList || prixList.length === 0){ container.innerHTML = '<div class="empty state-empty"><h3>Aucun prix en attente</h3></div>'; return; }
     window._prixModeration = prixList;
@@ -4582,17 +4599,31 @@
       const htmlProposePar = `Proposé par ${escapeHtml(nomAffiche)} ${badge}${badgeVerifieModeration}`;
       console.log("Prix:", prix.produit, "auto:", prix.auto_source, "user_id:", prix.user_id, "nom final:", nomAffiche);
       const fourchette = prix.prix_max ? `${prix.prix_min} - ${prix.prix_max} FCFA` : `${prix.prix_min} FCFA`;
+      const categorieCorrigee = categorieProduitPrix(prix.produit, prix.categorie);
       return `<div class="pub-card">
-        <div class="pub-top"><div><span class="pub-tag">${escapeHtml(prix.categorie)}</span><h3>${escapeHtml(prix.produit)}</h3></div><span class="pub-statut ${prix.approuve ? '' : 'reserve'}" style="${prix.approuve ? 'background:#E6F1E6;color:var(--vert-rich);' : ''}">${prix.approuve ? 'Validé' : 'En attente'}</span></div>
+        <div class="pub-top"><div><span class="pub-tag">${escapeHtml(categorieCorrigee)}</span><h3>${escapeHtml(prix.produit)}</h3></div><span class="pub-statut reserve">En attente</span></div>
         <div class="pub-meta"><span><strong>Prix :</strong> ${fourchette} / ${escapeHtml(prix.unite)}</span><span><strong>Lieu :</strong> ${escapeHtml(prix.departement)}</span></div>
         <div class="pub-footer">${htmlProposePar}</div>
-        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">${prix.approuve ? `<button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerPrixValide('${prix.id}')">Supprimer définitivement</button>` : `<button class="btn-small" onclick="approuverPrix('${prix.id}')">Approuver</button><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="rejeterPrix('${prix.id}')">Rejeter</button>`}</div>
+        <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;"><button class="btn-small" onclick="approuverPrix('${prix.id}')">Valider</button><button class="btn-outline-small" style="border-color:var(--or-fonce);color:var(--or-fonce);" onclick="rejeterPrix('${prix.id}')">Refuser</button><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerPrixValide('${prix.id}')">Supprimer</button></div>
       </div>`;
     }).join('');
   }
+  async function loadPrixValides(){
+    const container = document.getElementById('prixValidesContainer');
+    if(!container) return;
+    const { data, error } = await sb.from('prix_marche').select('*').eq('approuve', true).eq('rejete', false).eq('statut', 'valide').order('created_at', { ascending:false });
+    if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
+    if(!data?.length){ container.innerHTML = '<div class="empty state-empty"><h3>Aucun prix validé</h3></div>'; return; }
+    container.innerHTML = data.map(prix => {
+      const categorie = categorieProduitPrix(prix.produit, prix.categorie);
+      const fourchette = prix.prix_max ? `${prix.prix_min} - ${prix.prix_max} FCFA` : `${prix.prix_min} FCFA`;
+      return `<div class="pub-card"><div class="pub-top"><div><span class="pub-tag">${escapeHtml(categorie)}</span><h3>${escapeHtml(prix.produit)}</h3></div><span class="pub-statut">Validé</span></div><div class="pub-meta"><span><strong>Prix :</strong> ${escapeHtml(fourchette)} / ${escapeHtml(prix.unite)}</span><span><strong>Lieu :</strong> ${escapeHtml(prix.departement || '')}</span></div><div style="margin-top:12px;"><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerPrixValide('${prix.id}')">Supprimer</button></div></div>`;
+    }).join('');
+  }
+
   window.approuverPrix = async function(id){
     const prix = (window._prixModeration || []).find(p => p.id === id);
-    const { error } = await sb.from('prix_marche').update({ approuve: true }).eq('id', id);
+    const { error } = await sb.from('prix_marche').update({ approuve: true, rejete: false, is_validated: true, statut: 'valide' }).eq('id', id);
     if(!error && prix){
       await sb.from('prix_history').insert({
         produit: prix.produit,
@@ -4601,17 +4632,18 @@
         source_user: prix.user_id || null
       });
       loadModerationPrix();
+      loadPrixValides();
     }
   };
   window.rejeterPrix = async function(id){
     if(!confirm('Rejeter et supprimer cette proposition de prix ?')) return;
-    const { error } = await sb.from('prix_marche').delete().eq('id', id);
-    if(!error){ loadModerationPrix(); }
+    const { error } = await sb.from('prix_marche').update({ approuve:false, rejete:true, is_validated:false, statut:'refuse' }).eq('id', id);
+    if(!error){ loadModerationPrix(); loadPrixValides(); }
   };
   window.supprimerPrixValide = async function(id){
-    if(!confirm('Supprimer définitivement ce prix validé ?')) return;
-    const { error } = await sb.from('prix_marche').delete().eq('id', id).eq('approuve', true);
-    if(!error){ loadModerationPrix(); }
+    if(!confirm('Supprimer définitivement ce prix ?')) return;
+    const { error } = await sb.from('prix_marche').delete().eq('id', id);
+    if(!error){ loadModerationPrix(); loadPrixValides(); }
   };
   window.approuverAnnonce = async function(id){
     await modererAnnonce(id, { approuve: true, rejete: false, statut_moderation: 'publiee' });
