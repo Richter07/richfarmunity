@@ -142,12 +142,14 @@
     width:52px; height:52px; border-radius:14px; cursor:pointer; font-size:1.45rem; line-height:1; align-items:center; justify-content:center; flex-shrink:0;
   }
   @media (max-width:767px){
+    header{position:fixed;top:0;left:0;right:0;width:100%;}
+    body{padding-top:80px;}
     .menu-toggle{ display:flex; position:relative; z-index:10002; }
     .header-actions{ position:relative; z-index:10002; }
     nav.tabs{
-      position:fixed; inset:0; z-index:10001;
-      display:flex; width:100vw; max-width:100vw; height:100vh; height:100dvh; max-height:none; margin:0;
-      padding:calc(92px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+      position:fixed; top:0; right:0; left:auto; z-index:10001;
+      display:flex; width:50vw; max-width:50vw; height:100vh; height:100dvh; max-height:none; margin:0;
+      padding:calc(92px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
       background:linear-gradient(155deg, #0b2410 0%, #123a19 52%, #081a0b 100%);
       backdrop-filter:blur(10px);
       flex-direction:column; flex-wrap:nowrap; align-items:stretch; justify-content:flex-start; gap:9px;
@@ -164,7 +166,8 @@
     }
     nav.tabs button{
       width:100%; min-height:56px; flex:0 0 auto; align-self:stretch;
-      text-align:left; padding:14px 16px; font-size:1.02rem; line-height:1.35; border-radius:12px;
+      text-align:left; white-space:normal; overflow-wrap:anywhere;
+      padding:12px 10px; font-size:.9rem; line-height:1.25; border-radius:12px;
     }
     nav.tabs button.menu-admin-action{background:rgba(217,166,43,.13);border-color:rgba(217,166,43,.62);color:#fff3ce;}
     header.menu-open > nav:not(.tabs) > .logo{position:relative;z-index:10002;}
@@ -705,7 +708,6 @@
     <nav class="tabs" id="menuMobile">
       <button data-view="accueil" class="active">Accueil</button>
       <button data-view="publications">Annonces</button>
-      <button type="button" id="tabPublicites" class="menu-admin-action" style="display:none;">Gérer les publicités</button>
       <button data-view="prixmarche">Prix du marché</button>
       <button data-view="calendrier">Calendrier culturel</button>
       <button data-view="carte">Carte</button>
@@ -774,10 +776,6 @@
     });
     document.querySelectorAll('nav.tabs button[data-view]').forEach(function(btn){
       btn.addEventListener('click', closeMenu);
-    });
-    document.getElementById('tabPublicites').addEventListener('click', function(){
-      closeMenu();
-      window.allerGererPublicites();
     });
     document.addEventListener('click', function(event){
       if(menu.classList.contains('open') && !menu.contains(event.target) && !toggle.contains(event.target)) closeMenu();
@@ -2613,14 +2611,6 @@
     if(name === 'stats') loadStats();
     if(name === 'compte' && currentUser) loadMesAlertes();
   }
-  window.allerGererPublicites = function(){
-    if(!currentProfile || !currentProfile.is_admin) return;
-    showView('publications');
-    setTimeout(() => {
-      document.getElementById('carteAjoutPub').scrollIntoView({ behavior:'smooth', block:'start' });
-      document.getElementById('btnCreerPublicite').focus({ preventScroll:true });
-    }, 120);
-  };
   tabButtons.forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.view)));
 
   async function trackEvent(event_type, page, metadata={}) {
@@ -2878,7 +2868,6 @@
       document.getElementById('tabSuggestions').style.display = 'none';
       document.getElementById('tabMembres').style.display = 'none';
       document.getElementById('tabStats').style.display = 'none';
-      document.getElementById('tabPublicites').style.display = 'none';
       document.getElementById('carteAjoutContactInstit').style.display = 'none';
       document.getElementById('carteAjoutPub').style.display = 'none';
     };
@@ -2925,7 +2914,6 @@
         document.getElementById('accountLabel').textContent = '';
         document.getElementById('compteConnecte').style.display = 'none';
         document.getElementById('compteNonConnecte').style.display = 'block';
-        document.getElementById('tabPublicites').style.display = 'none';
         return;
       }
       if(profile && profile.compte_rejete){
@@ -2945,7 +2933,6 @@
         document.getElementById('tabSuggestions').style.display = 'none';
         document.getElementById('tabMembres').style.display = 'none';
         document.getElementById('tabStats').style.display = 'none';
-        document.getElementById('tabPublicites').style.display = 'none';
         return;
       }
       errorCard.style.display = 'none';
@@ -2989,7 +2976,6 @@
       document.getElementById('btnNouveauSujet').style.display = compteActif(profile) ? 'inline-block' : 'none';
       document.getElementById('tabMembres').style.display = (profile && profile.is_admin) ? 'inline-block' : 'none';
       document.getElementById('tabStats').style.display = (profile && profile.is_admin) ? 'inline-block' : 'none';
-      document.getElementById('tabPublicites').style.display = (profile && profile.is_admin) ? 'inline-block' : 'none';
       const pendingMsg = document.getElementById('compteEnAttente');
       const completeCard = document.getElementById('carteCompleterProfil');
       const publierBtn = document.getElementById('btnAllerPublier');
@@ -3075,7 +3061,6 @@
       document.getElementById('compteConnecte').style.display = 'none';
       document.getElementById('compteNonConnecte').style.display = 'block';
       document.getElementById('btnNouvelleFormation').style.display = 'none';
-      document.getElementById('tabPublicites').style.display = 'none';
     }
   }
 
