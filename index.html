@@ -2351,7 +2351,12 @@
   const SUPABASE_ANON_KEY = "sb_publishable_mz6zfBMh-JYYJpe5cVZ46g_bdmF-SWd";
   const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     global: {
-      fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' })
+      fetch: (url, options) => {
+      if(typeof navigator !== 'undefined' && !navigator.onLine){
+        return Promise.reject(new Error('Connexion requise pour cette action'));
+      }
+      return fetch(url, { ...options, cache: 'no-store' });
+    }
     }
   });
 
@@ -2412,26 +2417,56 @@
 
   // ---- Enregistrement du service worker (pour tous, pas seulement ceux abonnés aux notifs) ----
   if('serviceWorker' in navigator){
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(e => console.error('Service worker non enregistré', e));
-    });
+    const enregistrerServiceWorker = () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache:'none' })
+        .then(registration => registration.update().catch(() => {}))
+        .catch(e => console.error('Service worker non enregistré', e));
+    };
+    if(document.readyState === 'complete') enregistrerServiceWorker();
+    else window.addEventListener('load', enregistrerServiceWorker, { once:true });
   }
 
   // ---- Bandeau de connectivité ----
+  window.modeHorsConnexion = false;
   function majBandeauConnexion(){
     let bandeau = document.getElementById('bandeauHorsLigne');
     if(!bandeau){
       bandeau = document.createElement('div');
       bandeau.id = 'bandeauHorsLigne';
-      bandeau.style.cssText = 'display:none;position:sticky;top:0;z-index:9999;background:var(--rouge);color:#fff;text-align:center;padding:8px 12px;font-size:0.85rem;font-family:var(--font-principale);';
+      bandeau.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;z-index:10050;background:var(--rouge);color:#fff;text-align:center;padding:8px 12px;font-size:0.85rem;font-family:var(--font-principale);pointer-events:none;';
       bandeau.textContent = 'Vous êtes hors connexion, affichage des données enregistrées';
       document.body.prepend(bandeau);
     }
-    bandeau.style.display = navigator.onLine ? 'none' : 'block';
+    window.modeHorsConnexion = !navigator.onLine;
+    bandeau.style.display = window.modeHorsConnexion ? 'block' : 'none';
+    if(window.modeHorsConnexion){
+      arreterAutoRefresh?.();
+      if(window.vueActiveRefreshTimer) clearInterval(window.vueActiveRefreshTimer);
+      if(window.badgeRefreshTimer) clearInterval(window.badgeRefreshTimer);
+    }
+    if(window.modeHorsConnexion && typeof sb !== 'undefined' && sb.getChannels){
+      sb.getChannels().forEach(channel => {
+        try{ sb.removeChannel(channel); }catch(error){ console.debug('Realtime hors ligne arrêté', error); }
+      });
+    }
   }
   window.addEventListener('online', majBandeauConnexion);
   window.addEventListener('offline', majBandeauConnexion);
   majBandeauConnexion();
+
+  function connexionRequisePourAction(event){
+    if(navigator.onLine) return false;
+    if(event?.preventDefault) event.preventDefault();
+    alert('Connexion requise pour cette action');
+    return true;
+  }
+
+  ['formPublication','formFormation','formSuggestion','formForum','formSujet','formInscription','formConnexion'].forEach(id => {
+    const form = document.getElementById(id);
+    if(form) form.addEventListener('submit', connexionRequisePourAction, true);
+  });
+
+  const ouvrirChatOriginal = window.ouvrirChat;
   let currentProfile = null;
   let sessionProfileResolved = false;
   let sessionProfileFailed = false;
@@ -2512,6 +2547,7 @@
   }
 
   async function refreshBadges(){
+    if(!navigator.onLine) return;
     const request = ++badgeRefreshRequest;
     const isCurrent = () => request === badgeRefreshRequest;
     const user = window.currentUser;
@@ -2582,6 +2618,7 @@
   let badgeRealtimeChannel = null;
   let badgeRealtimeRefreshTimer = null;
   function demarrerEcouteBadgesRealtime(){
+    if(!navigator.onLine) return;
     if(badgeRealtimeChannel) return;
     let channel = sb.channel('menu-badges');
     badgeRealtimeTables.forEach(table => {
@@ -2598,33 +2635,67 @@
 
   function showView(name){
     markBadgeVisited(name);
-    trackEvent('page_view', name);
+    if(typeof trackEvent === 'function') trackEvent('page_view', name).catch?.(() => {});
+    const target = document.getElementById('view-' + name);
+    if(!target) return;
+
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-    document.getElementById('view-' + name).classList.add('active');
+    target.classList.add('active');
     tabButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name));
     window.scrollTo({top:0, behavior:'instant'});
     arreterAutoRefresh();
+
+    const horsConnexion = typeof navigator !== 'undefined' && !navigator.onLine;
+    if(horsConnexion) majBandeauConnexion();
+
+    const lancerChargeur = (loader) => {
+      if(typeof loader !== 'function') return;
+      try{ Promise.resolve(loader()).catch(() => {}); }catch(error){ console.warn('Chargement hors ligne différé', name, error); }
+    };
+
     if(name === 'publications' || name === 'accueil'){
       publiciteVueesVueCourante.clear();
-      loadPublicites();
+      if(!horsConnexion) lancerChargeur(loadPublicites);
     }
-    if(name === 'publications') loadPublications();
-    if(name === 'prixmarche') loadPrixMarche();
-    if(name === 'calendrier'){ remplirMenuCalendrier(); afficherCalendrier(); }
-    if(name === 'carte'){ initOrRafraichirCarte(); }
-    if(name === 'formations') loadFormations();
-    if(name === 'moderation'){ loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); }
-    if(name === 'suggestions'){ loadSuggestions(); }
-    if(name === 'compte'){ loadMesSuggestions(); }
-    if(name === 'forums'){ loadSujets(); demarrerAutoRefresh(rafraichirSujetsAutomatiquement); }
-    if(name === 'institutionnel') loadContactsInstitutionnels();
-    if(name === 'membres') loadMembres();
-    if(name === 'stats') loadStats();
-    if(name === 'compte' && currentUser) loadMesAlertes();
+    if(name === 'publications'){
+      if(horsConnexion) afficherPublicationsCache();
+      else lancerChargeur(() => loadPublications());
+    }
+    if(name === 'prixmarche') {
+      if(horsConnexion) afficherEtatPageHorsConnexion('prixmarche');
+      else lancerChargeur(loadPrixMarche);
+    }
+    if(name === 'calendrier'){ if(horsConnexion) afficherEtatPageHorsConnexion('calendrier'); else { remplirMenuCalendrier(); afficherCalendrier(); } }
+    if(name === 'carte') {
+      if(horsConnexion) afficherEtatPageHorsConnexion('carte');
+      else lancerChargeur(initOrRafraichirCarte);
+    }
+    if(name === 'formations'){
+      if(horsConnexion) afficherFormationsCache();
+      else lancerChargeur(() => loadFormations());
+    }
+    if(name === 'moderation') { if(horsConnexion) afficherEtatPageHorsConnexion('moderation'); else lancerChargeur(() => { loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); }); }
+    if(name === 'suggestions') { if(horsConnexion) afficherEtatPageHorsConnexion('suggestions'); else lancerChargeur(loadSuggestions); }
+    if(name === 'compte'){
+      if(horsConnexion) afficherProfilCache();
+      else lancerChargeur(loadMesSuggestions);
+    }
+    if(name === 'forums') { if(horsConnexion) afficherEtatPageHorsConnexion('forums'); else lancerChargeur(() => { loadSujets(); demarrerAutoRefresh(rafraichirSujetsAutomatiquement); }); }
+    if(name === 'institutionnel') { if(horsConnexion) afficherEtatPageHorsConnexion('institutionnel'); else lancerChargeur(loadContactsInstitutionnels); }
+    if(name === 'membres'){
+      if(horsConnexion) afficherMembresCache();
+      else lancerChargeur(loadMembres);
+    }
+    if(name === 'stats'){
+      if(horsConnexion) afficherStatistiquesCache();
+      else lancerChargeur(loadStats);
+    }
+    if(name === 'compte' && currentUser) lancerChargeur(loadMesAlertes);
   }
   tabButtons.forEach(btn => btn.addEventListener('click', () => showView(btn.dataset.view)));
 
   async function trackEvent(event_type, page, metadata={}) {
+    if(!navigator.onLine) return;
     try {
       await sb.from('analytics_events').insert({
         event_type,
@@ -2654,12 +2725,13 @@
     return active ? active.id.replace('view-', '') : null;
   }
   function rafraichirVueActive(){
+    if(!navigator.onLine) return;
     const nom = getActiveViewName();
     const maintenant = Date.now();
     if(nom === 'publications' && maintenant - dernierChargementPublications >= intervalleMinimumRafraichissement) loadPublications(true, true);
     if(nom === 'formations' && maintenant - dernierChargementFormations >= intervalleMinimumRafraichissement) loadFormations(true);
   }
-  setInterval(rafraichirVueActive, 40000); // toutes les 40 secondes
+  window.vueActiveRefreshTimer = setInterval(rafraichirVueActive, 40000); // toutes les 40 secondes
   document.addEventListener('visibilitychange', () => {
     if(document.visibilityState === 'visible'){
       rafraichirVueActive();
@@ -2859,6 +2931,7 @@
   let refreshSessionRequestId = 0;
   async function refreshSession(){
     if(isPasswordRecovery) return;
+    if(!navigator.onLine){ afficherProfilCache(); majBandeauConnexion(); return; }
     const requestId = ++refreshSessionRequestId;
     const isCurrentRequest = () => requestId === refreshSessionRequestId;
     const errorCard = document.getElementById('compteErreurTechnique');
@@ -2948,6 +3021,8 @@
       }
       errorCard.style.display = 'none';
       currentProfile = profile;
+      window.currentProfile = profile;
+      sauvegarderCacheLocal('rfu_profile_cache', profile);
       sessionProfileFailed = false;
       sessionProfileResolved = true;
       reprendreSuiviVuesPublicites();
@@ -3085,6 +3160,7 @@
   let rechargementPublicationsEnAttente = false;
   let rechargementPublicationsSilencieux = true;
   async function loadPublications(silencieux, automatique = false){
+    if(!navigator.onLine){ afficherPublicationsCache(); return; }
     if(publicationsEnChargement){
       if(!automatique){
         rechargementPublicationsEnAttente = true;
@@ -3120,6 +3196,60 @@
   }
   function lireCacheLocal(key){
     try{ const cached = JSON.parse(localStorage.getItem(key)); return cached?.value || null; }catch(error){ return null; }
+  }
+
+  function afficherPublicationsCache(){
+    const container = document.getElementById('pubListContainer');
+    if(!container) return;
+    const cached = lireCacheLocal('rfu_publications_cache');
+    container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + (cached?.length
+      ? cached.map(p => `<div class="pub-card"><h3>${escapeHtml(p.titre || 'Annonce')}</h3>${p.description ? `<p class="desc">${escapeHtml(p.description)}</p>` : ''}${p.prix ? `<div class="pub-meta"><strong>Prix :</strong> ${escapeHtml(p.prix)}</div>` : ''}${p.localisation ? `<div class="pub-meta"><strong>Lieu :</strong> ${escapeHtml(p.localisation)}</div>` : ''}</div>`).join('')
+      : '<div class="empty state-empty"><h3>Aucune annonce enregistrée</h3><p>Ouvrez les annonces une première fois avec Internet.</p></div>');
+  }
+
+  function afficherFormationsCache(){
+    const container = document.getElementById('formationsContainer');
+    if(!container) return;
+    const cached = lireCacheLocal('rfu_formations_cache');
+    container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + (cached?.length
+      ? cached.map(f => `<div class="formation-card"><h3>${escapeHtml(f.titre || 'Formation')}</h3>${f.prix ? `<div class="pub-meta"><strong>Prix :</strong> ${escapeHtml(f.prix)}</div>` : ''}<p>${escapeHtml(f.description || f.contenu || '')}</p></div>`).join('')
+      : '<div class="empty state-empty"><h3>Aucune formation enregistrée</h3><p>Ouvrez les formations une première fois avec Internet.</p></div>');
+  }
+
+  function afficherMembresCache(){
+    const container = document.getElementById('membresContainer');
+    if(!container) return;
+    const cached = lireCacheLocal('rfu_membres_cache');
+    container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + (cached?.length
+      ? cached.map(p => `<div class="pub-card"><h3>${escapeHtml(((p.prenom || '') + ' ' + (p.nom || '')).trim() || 'Membre')}</h3><div class="pub-meta"><span>${escapeHtml(p.telephone || 'Numéro non disponible')}</span></div></div>`).join('')
+      : '<div class="empty state-empty"><h3>Aucun membre enregistré</h3></div>');
+  }
+
+  function afficherProfilCache(){
+    const profile = lireCacheLocal('rfu_profile_cache');
+    if(profile){
+      currentProfile = profile;
+      window.currentProfile = profile;
+      const label = document.getElementById('accountLabel');
+      if(label) label.textContent = ((profile.prenom || '') + ' ' + (profile.nom || '')).trim() || profile.email || '';
+    }
+  }
+
+  function afficherEtatPageHorsConnexion(name){
+    const target = document.getElementById('view-' + name);
+    if(!target) return;
+    const app = target.querySelector('.app-main') || target;
+    const existing = app.querySelector('.offline-page-state');
+    if(!existing){
+      app.insertAdjacentHTML('afterbegin', '<div class="empty state-loading offline-page-state" style="margin-bottom:16px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>');
+    }
+  }
+
+  function afficherStatistiquesCache(){
+    const cards = document.getElementById('statsCards');
+    const affluence = document.getElementById('affluenceCards');
+    if(cards) cards.innerHTML = '<div class="empty state-loading"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>';
+    if(affluence) affluence.innerHTML = '';
   }
 
   async function chargerPublications(silencieux){
@@ -4715,6 +4845,7 @@
     const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
     if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
     window._allMembres = data || [];
+    sauvegarderCacheLocal('rfu_membres_cache', data || []);
     renderMembres();
   }
 
@@ -5050,6 +5181,7 @@
   let rechargementFormationsEnAttente = false;
   let rechargementFormationsAutomatique = true;
   async function loadFormations(automatique = false){
+    if(!navigator.onLine){ afficherFormationsCache(); return; }
     const container = document.getElementById('formationsContainer');
     if(formationsEnChargement){
       if(!automatique){
@@ -5829,7 +5961,7 @@
     demarrerEcouteBadgesRealtime();
     refreshBadges();
   });
-  setInterval(refreshBadges, 30000);
+  window.badgeRefreshTimer = setInterval(() => { if(navigator.onLine) refreshBadges(); }, 30000);
 
   const urlParams = new URLSearchParams(window.location.search);
   const targetView = urlParams.get('view');
@@ -5871,15 +6003,17 @@
   }
 
   async function ouvrirChat(interlocuteur, nom='Utilisateur'){
+    if(!navigator.onLine){ alert('Connexion requise pour cette action'); return; }
     if(!window.currentUser){ alert('Connectez-vous pour envoyer un message.'); return; }
     chatInterlocuteur = interlocuteur;
     document.getElementById('chatTitle').textContent = nom;
     document.getElementById('chatBackdrop').style.display = 'flex';
     await chargerMessages();
     if(chatPolling) clearInterval(chatPolling);
-    chatPolling = setInterval(chargerMessages, 5000);
+    chatPolling = setInterval(() => { if(navigator.onLine) chargerMessages(); }, 5000);
     if(chatRealtimeChannel) sb.removeChannel(chatRealtimeChannel);
     const moi = window.currentUser.id;
+    if(!navigator.onLine){ return; }
     chatRealtimeChannel = sb.channel('chat-' + moi + '-' + interlocuteur)
       .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages', filter:`to_user=eq.${moi}` }, payload => {
         if(payload.new && (payload.new.from_user === interlocuteur || payload.new.to_user === interlocuteur)) chargerMessages();
@@ -5889,6 +6023,7 @@
   }
   function fermerChat(){ document.getElementById('chatBackdrop').style.display='none'; if(chatPolling) clearInterval(chatPolling); if(chatRealtimeChannel){ sb.removeChannel(chatRealtimeChannel); chatRealtimeChannel=null; } }
   async function chargerMessages(){
+    if(!navigator.onLine) return;
     if(!chatInterlocuteur || !window.currentUser) return;
     const moi = window.currentUser.id;
     const {data, error} = await sb.from('messages').select('*').or(`and(from_user.eq.${moi},to_user.eq.${chatInterlocuteur}),and(from_user.eq.${chatInterlocuteur},to_user.eq.${moi})`).order('created_at', {ascending:true});
@@ -5899,6 +6034,7 @@
     zone.scrollTop = zone.scrollHeight;
   }
   async function envoyerMessage(){
+    if(connexionRequisePourAction()) return;
     const input = document.getElementById('chatInput');
     const message = input.value.trim();
     if(!message || !chatInterlocuteur || !window.currentUser) return;

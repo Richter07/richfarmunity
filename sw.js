@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rfu-cache-v3';
+const CACHE_NAME = 'rfu-cache-v4';
 const OFFLINE_URL = '/';
 
 self.addEventListener('install', (event) => {
@@ -9,7 +9,23 @@ self.addEventListener('install', (event) => {
         '/',
         '/index.html',
         '/manifest.json',
-        'https://richfarmunity.com/icon-192.png'
+        '/sw.js',
+        '/icon-192.png',
+        '/icon-512.png',
+        '/icon-512-maskable.png',
+        '/photo-hero-1.jpg',
+        '/photo-hero-2.jpg',
+        '/photo-hero-3.jpg',
+        '/photo-terrain-1.jpg',
+        '/photo-terrain-2.jpg',
+        '/photo-terrain-3.jpg',
+        '/illu-production-vegetale.jpg',
+        '/illu-production-animale.jpg',
+        '/illu-transformation.jpg',
+        '/illu-agroforesterie.jpg',
+        '/illu-intrants.jpg',
+        '/illu-foncier.jpg',
+        '/illu-autre.jpg'
       ]).catch(() => {
         // si un fichier manque, on continue quand même l'installation
       });
@@ -38,21 +54,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation (ouverture d'une page) : réseau en priorité, page mise en cache si hors-ligne
+  // Navigation (ouverture d'une page) : réseau en priorité, shell hors ligne fiable ensuite
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const resClone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', resClone));
+          if(res && res.ok){
+            const resClone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('/index.html', resClone.clone());
+              cache.put(req, resClone);
+            });
+          }
           return res;
         })
-        .catch(() => caches.match(OFFLINE_URL))
+        .catch(async () => {
+          const shell = await caches.match('/index.html') || await caches.match(OFFLINE_URL);
+          return shell || new Response('<!doctype html><title>Rĩch Farm Unity hors ligne</title><p>Vous êtes hors connexion.</p>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+        })
     );
     return;
   }
 
-  // Autres ressources statiques (images, polices, icônes du site) : cache si dispo, sinon réseau
+  // Autres ressources statiques : cache d'abord hors ligne, réseau puis cache en ligne
   event.respondWith(
     caches.match(req).then((cached) => cached || fetch(req).then((res) => {
       const resClone = res.clone();
