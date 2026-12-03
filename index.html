@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Rĩch Farm Unity — Bénin, terre connectée</title>
 <meta name="google-site-verification" content="v8ZEKWyuqfAcaiPynsZSwDQaX0bbhykWiLHx65PzXmY" />
 <meta property="og:title" content="Rĩch Farm Unity — Bénin, terre connectée">
@@ -148,7 +149,7 @@
     .header-actions{ position:relative; z-index:10002; }
     nav.tabs{
       position:fixed; top:0; right:0; left:auto; z-index:10001;
-      display:flex; width:50vw; max-width:50vw; height:100vh; height:100dvh; max-height:none; margin:0;
+      display:flex; width:85vw; max-width:85vw; height:100vh; height:100dvh; max-height:none; margin:0;
       padding:calc(92px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom));
       background:linear-gradient(155deg, #0b2410 0%, #123a19 52%, #081a0b 100%);
       backdrop-filter:blur(10px);
@@ -159,6 +160,8 @@
       box-shadow:-16px 0 40px rgba(0,0,0,.24); overscroll-behavior:contain;
       -webkit-overflow-scrolling:touch;
     }
+    #menuOverlay{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.5);display:none;}
+    #menuOverlay.open{display:block;}
     nav.tabs.open{
       transform:translateX(0);
       visibility:visible; pointer-events:auto;
@@ -701,7 +704,17 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
-
+<div id="globalToast" role="alert" aria-live="assertive" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:10000;display:none;max-width:min(92vw,640px);padding:14px 18px;border-radius:12px;background:#1a2e1a;color:white;box-shadow:0 8px 28px rgba(0,0,0,.3);"></div>
+<script>
+  window.alert = function(message){
+    const toast = document.getElementById('globalToast');
+    if(!toast) return;
+    toast.textContent = String(message ?? '');
+    toast.style.display = 'block';
+    clearTimeout(window.globalToastTimer);
+    window.globalToastTimer = setTimeout(() => { toast.style.display = 'none'; }, 5000);
+  };
+</script>
 <header class="relative z-[9999]">
   <nav class="relative z-[9999]">
     <a href="#" class="logo" onclick="showView('accueil'); return false;"><img src="https://richfarmunity.com/icon-192.png" alt="Rĩch Farm Unity" style="height:40px;width:auto;border-radius:6px;">Rĩch Farm Unity</a>
@@ -741,6 +754,7 @@
     </div>
   </div>
 </header>
+<div id="menuOverlay" onclick="closeMenu()" aria-hidden="true"></div>
 
 
 <script>
@@ -751,9 +765,11 @@
     var menu = document.getElementById('menuMobile');
     var toggle = document.getElementById('menuToggle');
     var header = menu.closest('header');
+    var overlay = document.getElementById('menuOverlay');
     var bodyOverflowBeforeOpen = '';
     function openMenu(){
       menu.classList.add('open');
+      overlay.classList.add('open');
       header.classList.add('menu-open');
       bodyOverflowBeforeOpen = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
@@ -763,6 +779,7 @@
     }
     function closeMenu(){
       menu.classList.remove('open');
+      overlay.classList.remove('open');
       header.classList.remove('menu-open');
       document.body.style.overflow = bodyOverflowBeforeOpen;
       toggle.setAttribute('aria-expanded', 'false');
@@ -2195,6 +2212,7 @@
         <h2>Prix validés</h2>
       </div>
       <div id="prixValidesContainer" class="pub-list"><div class="empty state-loading"><h3>Chargement…</h3></div></div>
+      <div id="msgModerationPrix" class="msg" role="status" aria-live="polite"></div>
     </div>
   </div>
   <!-- ==================== VUE SUGGESTIONS (ADMIN) ==================== -->
@@ -2204,6 +2222,7 @@
         <h2>💡 Suggestions des utilisateurs</h2>
         <p>Idées et retours envoyés par la communauté.</p>
       </div>
+      <div id="msgSuggestionsAdmin" class="msg" role="status" aria-live="polite"></div>
       <div id="suggestionsContainer"><div class="empty state-loading"><h3>Chargement…</h3></div></div>
     </div>
   </div>
@@ -2214,6 +2233,15 @@
       <div class="page-head">
         <h2>Membres</h2>
         <p>Liste complète des inscrits. Les comptes sont activés automatiquement après confirmation de l'email — utilisez "Suspendre" uniquement en cas de problème.</p>
+      </div>
+      <div class="card" id="exportMembresPanel" style="margin-bottom:18px;display:none;">
+        <button type="button" class="btn-main" id="btnExporterMembres" onclick="exporterMembres()">Exporter la liste des membres</button>
+        <p style="margin-top:10px;font-size:.85rem;color:var(--encre-douce);">Export réservé à l'admin - Ne pas partager les données personnelles (RGPD).</p>
+        <div id="msgExportMembres" class="msg" role="status" aria-live="polite"></div>
+      </div>
+      <div class="field" style="margin-bottom:16px;">
+        <label for="filterMembresDepartement">Département</label>
+        <select id="filterMembresDepartement"><option value="">Tous les départements</option></select>
       </div>
       <div class="field" style="margin-bottom:16px;">
         <input type="text" id="searchMembres" placeholder="Rechercher (nom, email, téléphone, type...)" style="width:100%;padding:13px 16px;border-radius:100px;border:1px solid rgba(27,94,32,0.3);background:#fff;">
@@ -2363,6 +2391,7 @@
     }
     }
   });
+  try { localStorage.removeItem('rfu_membres_cache'); } catch(error) { console.warn('Impossible de purger l’ancien cache des membres', error); }
 
   let currentUser = null;
   window.currentUser = currentUser;
@@ -2679,7 +2708,12 @@
       else lancerChargeur(() => loadFormations());
     }
     if(name === 'moderation') { if(horsConnexion) afficherEtatPageHorsConnexion('moderation'); else lancerChargeur(() => { loadPending(); loadModeration(); loadExpiredPublications(); loadModerationPrix(); loadPrixValides(); }); }
-    if(name === 'suggestions') { if(horsConnexion) afficherEtatPageHorsConnexion('suggestions'); else lancerChargeur(loadSuggestions); }
+    if(name === 'suggestions') {
+      if(horsConnexion) afficherEtatPageHorsConnexion('suggestions');
+      else if(!currentProfile || !currentProfile.is_admin){
+        document.getElementById('suggestionsContainer').innerHTML = '<div class="empty state-error"><h3>Accès réservé aux administrateurs</h3></div>';
+      } else lancerChargeur(loadSuggestions);
+    }
     if(name === 'compte'){
       if(horsConnexion) afficherProfilCache();
       else lancerChargeur(loadMesSuggestions);
@@ -2687,7 +2721,7 @@
     if(name === 'forums') { if(horsConnexion) afficherEtatPageHorsConnexion('forums'); else lancerChargeur(() => { loadSujets(); demarrerAutoRefresh(rafraichirSujetsAutomatiquement); }); }
     if(name === 'institutionnel') { if(horsConnexion) afficherEtatPageHorsConnexion('institutionnel'); else lancerChargeur(loadContactsInstitutionnels); }
     if(name === 'membres'){
-      if(horsConnexion) afficherMembresCache();
+      if(horsConnexion || !currentProfile || !currentProfile.is_admin) afficherMembresCache();
       else lancerChargeur(loadMembres);
     }
     if(name === 'stats'){
@@ -3223,10 +3257,8 @@
   function afficherMembresCache(){
     const container = document.getElementById('membresContainer');
     if(!container) return;
-    const cached = lireCacheLocal('rfu_membres_cache');
-    container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + (cached?.length
-      ? cached.map(p => `<div class="pub-card"><h3>${escapeHtml(((p.prenom || '') + ' ' + (p.nom || '')).trim() || 'Membre')}</h3><div class="pub-meta"><span>${escapeHtml(p.telephone || 'Numéro non disponible')}</span></div></div>`).join('')
-      : '<div class="empty state-empty"><h3>Aucun membre enregistré</h3></div>');
+    try { localStorage.removeItem('rfu_membres_cache'); } catch(error) { console.warn('Impossible de purger l’ancien cache des membres', error); }
+    container.innerHTML = '<div class="empty state-empty"><h3>La liste des membres nécessite une connexion et un compte administrateur.</h3></div>';
   }
 
   function afficherProfilCache(){
@@ -3608,6 +3640,7 @@
   // ---- Prix du marché : taxonomie des produits ----
   document.getElementById('searchMembres').addEventListener('input', renderMembres);
   document.getElementById('filterMembresVerifies').addEventListener('change', renderMembres);
+  document.getElementById('filterMembresDepartement').addEventListener('change', renderMembres);
 
   const TAXONOMIE_PRODUITS = {
     "Production végétale": {
@@ -3817,14 +3850,24 @@
     const dep = this.value;
     const zone = document.getElementById('meteoResultat');
     if(!dep){ zone.innerHTML = ''; return; }
+    if(!COORDS_DEPARTEMENTS[dep]){
+      zone.innerHTML = '<p class="inline-state state-empty">Météo indisponible pour ce département.</p>';
+      return;
+    }
     zone.innerHTML = '<p class="state-loading">Chargement des données météo en direct…</p>';
     const [lat, lon] = COORDS_DEPARTEMENTS[dep];
     try{
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation,relative_humidity_2m&daily=precipitation_sum&past_days=7&forecast_days=3&timezone=Africa%2FLagos`;
-      const res = await fetch(url);
-      const data = await response.json();
+      const res = await fetch(url, { signal: AbortSignal.timeout(12000), cache: 'no-store' });
+      if(!res.ok) throw new Error(`Open-Meteo HTTP ${res.status}`);
+      const data = await res.json();
+      if(!data.current || !Array.isArray(data.daily?.precipitation_sum)){
+        throw new Error('Réponse Open-Meteo incomplète');
+      }
       const pluie7j = data.daily.precipitation_sum.slice(0,7).reduce((a,b) => a + (b||0), 0);
       const pluiePrevue = data.daily.precipitation_sum.slice(7).reduce((a,b) => a + (b||0), 0);
+      const updatedAt = new Date().toISOString();
+      try { localStorage.setItem(`meteo-last-updated-${dep}`, updatedAt); } catch(error) { console.warn('Impossible de mémoriser la mise à jour météo', error); }
       zone.innerHTML = `
         <div class="meteo-grid">
           <div class="meteo-item"><div class="val">${Math.round(data.current.temperature_2m)}°C</div><div class="lbl">Température actuelle</div></div>
@@ -3835,7 +3878,13 @@
         <p style="font-size:0.7rem;opacity:0.6;margin-top:10px;text-align:center;">Données en direct via Open-Meteo, mises à jour à chaque consultation.</p>
       `;
     } catch(e){
-      zone.innerHTML = '<p class="state-error">Impossible de récupérer la météo pour le moment. Réessayez plus tard.</p>';
+      console.error('Échec météo Open-Meteo', dep, e);
+      let previousUpdate = null;
+      try { previousUpdate = localStorage.getItem(`meteo-last-updated-${dep}`); } catch(error) { console.warn('Impossible de lire la dernière mise à jour météo', error); }
+      const formattedUpdate = previousUpdate
+        ? new Date(previousUpdate).toLocaleString('fr-FR')
+        : 'aucune mise à jour disponible';
+      zone.innerHTML = `<p class="inline-state state-empty">Météo indisponible pour ${escapeHtml(dep)}. Dernière mise à jour : ${escapeHtml(formattedUpdate)}.</p>`;
     }
   });
 
@@ -4124,6 +4173,10 @@
 
   async function loadSuggestions(){
     const container = document.getElementById('suggestionsContainer');
+    if(!currentProfile || !currentProfile.is_admin){
+      container.innerHTML = '<div class="empty state-error"><h3>Accès réservé aux administrateurs</h3></div>';
+      return;
+    }
     container.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
     const { data, error } = await sb.from('suggestions').select('*').order('created_at', { ascending: false });
     if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
@@ -4156,15 +4209,52 @@
       </div>`;
     }).join('');
   }
+  async function logSuggestionAdminAttempt(action, suggestionId){
+    if(!currentUser) return;
+    const key = `rfu-admin-denied-suggestions-${currentUser.id}`;
+    const now = Date.now();
+    let attempts = [];
+    try { attempts = JSON.parse(sessionStorage.getItem(key) || '[]'); } catch(error) { console.warn('Compteur local d’actions refusées illisible', error); }
+    attempts = attempts.filter(timestamp => now - timestamp < 60000);
+    attempts.push(now);
+    try { sessionStorage.setItem(key, JSON.stringify(attempts)); } catch(error) { console.warn('Compteur local d’actions refusées non sauvegardé', error); }
+    const { error } = await sb.rpc('log_denied_admin_attempt', {
+      attempt_action: `denied_${action}`,
+      target_record_id: suggestionId
+    });
+    if(error) console.warn('Journalisation serveur des tentatives refusées', error.message);
+    if(attempts.length >= 5){
+      showMsg('msgSuggestionsAdmin', 'Trop de tentatives d’action administrateur refusées. Réessayez plus tard.', 'error');
+    }
+  }
+
   window.repondreSuggestion = async function(id){
-    if(!currentProfile || !currentProfile.is_admin) return;
+    if(!currentProfile || !currentProfile.is_admin){
+      await logSuggestionAdminAttempt('reply_attempt', id);
+      showMsg('msgSuggestionsAdmin', 'Accès réservé aux administrateurs.', 'error');
+      return;
+    }
     const textarea = document.getElementById('reponse-admin-' + id);
     const reponse = textarea ? textarea.value.trim() : '';
-    if(!reponse){ alert('Écrivez une réponse avant l’envoi.'); return; }
-    const { data: suggestion, error } = await sb.from('suggestions').update({ reponse_admin: reponse, reponse_at: new Date().toISOString(), reponse_by: currentUser.id, reponse_non_lue: true, statut: 'traite' }).eq('id', id).select('id,user_id').maybeSingle();
-    if(error){ alert(error.message); return; }
-    await loadSuggestions();
-    refreshBadges();
+    if(!reponse){
+      showMsg('msgSuggestionsAdmin', 'Écrivez une réponse avant l’envoi.', 'error');
+      return;
+    }
+    try{
+      const { data, error } = await sb.rpc('admin_update_suggestion', {
+        target_suggestion_id: id,
+        reply_text: reponse,
+        new_status: 'traite'
+      });
+      if(error) throw error;
+      if(!data) throw new Error('Suggestion introuvable ou accès refusé.');
+      await loadSuggestions();
+      showMsg('msgSuggestionsAdmin', 'Réponse envoyée avec succès.', 'success');
+      refreshBadges();
+    } catch(error){
+      console.error('Échec de réponse à la suggestion', error);
+      showMsg('msgSuggestionsAdmin', 'Réponse non envoyée : ' + (error.message || 'erreur réseau'), 'error');
+    }
   };
 
   async function loadMesSuggestions(){
@@ -4179,18 +4269,53 @@
       return `<div class="pub-card"><p>${escapeHtml(s.contenu)}</p><div class="pub-footer">${escapeHtml(date)}</div>${reponse}</div>`;
     }).join('');
     const unreadIds = data.filter(s => s.reponse_non_lue).map(s => s.id);
-    if(unreadIds.length) await sb.from('suggestions').update({ reponse_non_lue:false }).in('id', unreadIds).eq('user_id', currentUser.id);
+    for(const id of unreadIds){
+      const { error: readError } = await sb.rpc('mark_suggestion_response_read', { suggestion_id: id });
+      if(readError) console.error('Échec du marquage de réponse comme lue', readError);
+    }
     refreshBadges();
   }
 
   window.changerStatutSuggestion = async function(id, statut){
-    await sb.from('suggestions').update({ statut }).eq('id', id);
-    loadSuggestions();
+    if(!currentProfile || !currentProfile.is_admin){
+      await logSuggestionAdminAttempt('status_attempt', id);
+      showMsg('msgSuggestionsAdmin', 'Accès réservé aux administrateurs.', 'error');
+      return;
+    }
+    if(!['lu', 'traite'].includes(statut)) return;
+    try{
+      const { data, error } = await sb.rpc('admin_update_suggestion', {
+        target_suggestion_id: id,
+        reply_text: null,
+        new_status: statut
+      });
+      if(error) throw error;
+      if(!data) throw new Error('Suggestion introuvable ou accès refusé.');
+      await loadSuggestions();
+      showMsg('msgSuggestionsAdmin', 'Statut mis à jour avec succès.', 'success');
+    } catch(error){
+      console.error('Échec de mise à jour du statut de suggestion', error);
+      showMsg('msgSuggestionsAdmin', 'Modification impossible : ' + (error.message || 'erreur réseau'), 'error');
+    }
   };
   window.supprimerSuggestion = async function(id){
+    if(!currentProfile || !currentProfile.is_admin){
+      await logSuggestionAdminAttempt('delete_attempt', id);
+      showMsg('msgSuggestionsAdmin', 'Accès réservé aux administrateurs.', 'error');
+      return;
+    }
     if(!confirm('Supprimer définitivement cette suggestion ?')) return;
-    await sb.from('suggestions').delete().eq('id', id);
-    loadSuggestions();
+    try{
+      const { data, error } = await sb.from('suggestions').delete().eq('id', id).select('id').maybeSingle();
+      if(error) throw error;
+      if(!data) throw new Error('Suggestion introuvable ou accès refusé.');
+      await loadSuggestions();
+      showMsg('msgSuggestionsAdmin', 'Suggestion supprimée avec succès.', 'success');
+      refreshBadges();
+    } catch(error){
+      console.error('Échec de suppression de la suggestion', error);
+      showMsg('msgSuggestionsAdmin', 'Suppression impossible : ' + (error.message || 'erreur réseau'), 'error');
+    }
   };
 
   document.getElementById('pubCategorie').addEventListener('change', function(){
@@ -4563,33 +4688,27 @@
     if(!prixList || prixList.length === 0){ container.innerHTML = '<div class="empty state-empty"><h3>Aucun prix en attente</h3></div>'; return; }
     window._prixModeration = prixList;
     const userIds = [...new Set(prixList.map(prix => prix.user_id).filter(Boolean))];
-    console.log('userIds à chercher', userIds);
     const profilesMap = {};
     if(userIds.length){
-      const { data: profs, error: errProf } = await sb.from('profiles').select('*').in('id', userIds);
-      console.log('profiles trouvés', profs, 'erreur', errProf);
+      const { data: profs, error: errProf } = await sb.from('profiles').select('id, prenom, nom, is_verified').in('id', userIds);
+      if(errProf) console.error('Échec de chargement des auteurs des prix', errProf.message);
       (profs || []).forEach(pr => {
         profilesMap[pr.id] = pr;
       });
     }
-    prixList.forEach(prix => {
-      if(prix.user_id && !profilesMap[prix.user_id]){
-        console.log('Profil non trouvé pour le prix', prix.id, 'user_id:', prix.user_id);
-      }
-    });
     container.innerHTML = prixList.map(prix => {
       let nomAffiche = 'Utilisateur';
       let badge = '';
 
       let prof = null;
-    if(prix.auto_source === 'ia_auto'){
+      if(prix.auto_source === 'ia_auto'){
         nomAffiche = '🤖 IA Auto (Google)';
         const sourceUrl = safeHttpUrl(prix.source_url);
         badge = `<span style="background:#10B981;color:white;padding:2px 8px;border-radius:12px;font-size:11px;margin-left:6px">AUTO - Lundi/Jeudi 6h</span> ${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px">Voir source</a>` : ''}`;
       } else if(prix.user_id){
         prof = profilesMap[prix.user_id];
         if(prof){
-          nomAffiche = prof.nom_complet || prof.full_name || prof.name || prof.username || prof.email?.split('@')[0] || 'Producteur';
+          nomAffiche = [prof.prenom, prof.nom].filter(Boolean).join(' ') || 'Producteur';
         } else {
           nomAffiche = prix.lieu ? `Producteur ${prix.lieu}` : `Producteur ${prix.departement || ''}`.trim() || 'Producteur';
         }
@@ -4597,7 +4716,6 @@
 
       const badgeVerifieModeration = prof && prof.is_verified ? ' <span class="verified-badge">🛡️ Vérifié</span>' : '';
       const htmlProposePar = `Proposé par ${escapeHtml(nomAffiche)} ${badge}${badgeVerifieModeration}`;
-      console.log("Prix:", prix.produit, "auto:", prix.auto_source, "user_id:", prix.user_id, "nom final:", nomAffiche);
       const fourchette = prix.prix_max ? `${prix.prix_min} - ${prix.prix_max} FCFA` : `${prix.prix_min} FCFA`;
       const categorieCorrigee = categorieProduitPrix(prix.produit, prix.categorie);
       return `<div class="pub-card">
@@ -4622,28 +4740,67 @@
   }
 
   window.approuverPrix = async function(id){
-    const prix = (window._prixModeration || []).find(p => p.id === id);
-    const { error } = await sb.from('prix_marche').update({ approuve: true, rejete: false, is_validated: true, statut: 'valide' }).eq('id', id);
-    if(!error && prix){
-      await sb.from('prix_history').insert({
-        produit: prix.produit,
-        marche: prix.departement || prix.lieu || null,
-        prix: prix.prix_max || prix.prix_min,
-        source_user: prix.user_id || null
+    try{
+      const prix = (window._prixModeration || []).find(p => p.id === id);
+      const { data, error } = await sb.rpc('admin_moderate_price', {
+        target_price_id: id,
+        moderation_action: 'validate'
       });
-      loadModerationPrix();
-      loadPrixValides();
+      if(error) throw error;
+      if(data !== true) throw new Error('Prix introuvable, déjà traité ou accès refusé.');
+      let historyError = null;
+      if(prix){
+        const { error: insertError } = await sb.from('prix_history').insert({
+          produit: prix.produit,
+          marche: prix.departement || prix.lieu || null,
+          prix: prix.prix_max || prix.prix_min,
+          source_user: prix.user_id || null
+        });
+        historyError = insertError;
+      }
+      await Promise.all([loadModerationPrix(), loadPrixValides()]);
+      showMsg('msgModerationPrix', historyError
+        ? 'Prix validé, mais son ajout à l’historique a échoué : ' + historyError.message
+        : 'Prix validé avec succès.', historyError ? 'error' : 'success');
+      refreshBadges();
+    }catch(error){
+      console.error('Échec de validation du prix', error);
+      showMsg('msgModerationPrix', 'Impossible de valider ce prix : ' + (error.message || 'erreur réseau'), 'error');
     }
   };
   window.rejeterPrix = async function(id){
-    if(!confirm('Rejeter et supprimer cette proposition de prix ?')) return;
-    const { error } = await sb.from('prix_marche').update({ approuve:false, rejete:true, is_validated:false, statut:'refuse' }).eq('id', id);
-    if(!error){ loadModerationPrix(); loadPrixValides(); }
+    if(!confirm('Refuser cette proposition de prix ?')) return;
+    try{
+      const { data, error } = await sb.rpc('admin_moderate_price', {
+        target_price_id: id,
+        moderation_action: 'reject'
+      });
+      if(error) throw error;
+      if(data !== true) throw new Error('Prix introuvable, déjà traité ou accès refusé.');
+      await Promise.all([loadModerationPrix(), loadPrixValides()]);
+      showMsg('msgModerationPrix', 'Prix refusé avec succès.', 'success');
+      refreshBadges();
+    }catch(error){
+      console.error('Échec du refus du prix', error);
+      showMsg('msgModerationPrix', 'Impossible de refuser ce prix : ' + (error.message || 'erreur réseau'), 'error');
+    }
   };
   window.supprimerPrixValide = async function(id){
     if(!confirm('Supprimer définitivement ce prix ?')) return;
-    const { error } = await sb.from('prix_marche').delete().eq('id', id);
-    if(!error){ loadModerationPrix(); loadPrixValides(); }
+    try{
+      const { data, error } = await sb.rpc('admin_moderate_price', {
+        target_price_id: id,
+        moderation_action: 'delete'
+      });
+      if(error) throw error;
+      if(data !== true) throw new Error('Prix introuvable ou accès refusé.');
+      await Promise.all([loadModerationPrix(), loadPrixValides()]);
+      showMsg('msgModerationPrix', 'Prix supprimé avec succès.', 'success');
+      refreshBadges();
+    }catch(error){
+      console.error('Échec de suppression du prix', error);
+      showMsg('msgModerationPrix', 'Impossible de supprimer ce prix : ' + (error.message || 'erreur réseau'), 'error');
+    }
   };
   window.approuverAnnonce = async function(id){
     await modererAnnonce(id, { approuve: true, rejete: false, statut_moderation: 'publiee' });
@@ -4873,21 +5030,30 @@
 
   async function loadMembres(){
     const container = document.getElementById('membresContainer');
+    if(!currentProfile || !currentProfile.is_admin){
+      document.getElementById('exportMembresPanel').style.display = 'none';
+      container.innerHTML = '<div class="empty state-error"><h3>Accès réservé aux administrateurs</h3></div>';
+      return;
+    }
+    document.getElementById('exportMembresPanel').style.display = 'block';
     container.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
     const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
     if(error){ container.innerHTML = '<div class="empty state-error"><h3>Erreur</h3><p>' + escapeHtml(error.message) + '</p></div>'; return; }
     window._allMembres = data || [];
-    sauvegarderCacheLocal('rfu_membres_cache', data || []);
+    const departements = [...new Set(window._allMembres.map(profile => profile.departement).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
+    document.getElementById('filterMembresDepartement').innerHTML = '<option value="">Tous les départements</option>' +
+      departements.map(departement => `<option value="${escapeHtml(departement)}">${escapeHtml(departement)}</option>`).join('');
     renderMembres();
   }
 
-  function renderMembres(){
-    const container = document.getElementById('membresContainer');
+  function membresFiltres(){
     const search = (document.getElementById('searchMembres').value || '').toLowerCase().trim();
+    const departement = document.getElementById('filterMembresDepartement').value;
     let list = window._allMembres || [];
     if(document.getElementById('filterMembresVerifies').checked){
       list = list.filter(p => !!p.is_verified);
     }
+    if(departement) list = list.filter(p => p.departement === departement);
     if(search){
       list = list.filter(p =>
         (p.nom || '').toLowerCase().includes(search) ||
@@ -4895,9 +5061,17 @@
         (p.email || '').toLowerCase().includes(search) ||
         (p.telephone || '').toLowerCase().includes(search) ||
         (p.type_acteur || '').toLowerCase().includes(search) ||
-        (p.domaine || '').toLowerCase().includes(search)
+        (p.domaine || '').toLowerCase().includes(search) ||
+        (p.departement || '').toLowerCase().includes(search) ||
+        (p.commune || '').toLowerCase().includes(search)
       );
     }
+    return list;
+  }
+
+  function renderMembres(){
+    const container = document.getElementById('membresContainer');
+    const list = membresFiltres();
     if(list.length === 0){ container.innerHTML = '<div class="empty state-empty"><h3>Aucun membre trouvé</h3></div>'; return; }
     container.innerHTML = list.map(p => {
       const estBanni = !!p.compte_banni;
@@ -4932,6 +5106,75 @@
       </div>`;
     }).join('');
   }
+
+  window.exporterMembres = async function(){
+    const feedbackId = 'msgExportMembres';
+    const button = document.getElementById('btnExporterMembres');
+    if(!currentUser || !currentProfile || !currentProfile.is_admin){
+      showMsg(feedbackId, 'Accès réservé aux administrateurs.', 'error');
+      return;
+    }
+    button.disabled = true;
+    showMsg(feedbackId, 'Préparation du fichier CSV…', 'success');
+    try{
+        const { data: exportData, error: exportError } = await sb.rpc('export_members_admin', {
+        p_department: document.getElementById('filterMembresDepartement').value || null,
+        p_search: document.getElementById('searchMembres').value.trim() || null,
+        p_verified_only: document.getElementById('filterMembresVerifies').checked
+      });
+      if(exportError) throw exportError;
+        if(exportData && !Array.isArray(exportData) && exportData.error) throw new Error(exportData.error);
+        if(!Array.isArray(exportData)) throw new Error('Réponse de l’export invalide.');
+      if(!exportData.length){
+        showMsg(feedbackId, 'Aucun membre ne correspond aux filtres affichés.', 'error');
+        return;
+      }
+      const exportById = new Map(exportData.map(member => [member.id, member]));
+      const csvCell = value => {
+        let text = String(value ?? '');
+        if(/^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
+      const rows = [
+        ['Nom complet', 'Email', 'Téléphone', 'Département', 'Commune', 'Rôle', 'Statut', "Date d'inscription", 'Nombre de publications', 'Nombre de prix proposés'],
+        ...exportData.map(member => {
+          const role = member.is_admin ? 'admin' : (/agronome/i.test(member.type_acteur || '') ? 'agronome' : 'membre');
+          const statut = member.compte_banni || member.compte_rejete ? 'bloqué' : 'actif';
+          const date = member.created_at ? new Date(member.created_at).toLocaleDateString('fr-CA') : '';
+          return [
+            `${member.prenom || ''} ${member.nom || ''}`.trim(),
+            member.email || '',
+            member.telephone || '',
+            member.departement || '',
+            member.commune || '',
+            role,
+            statut,
+            date,
+            exportById.get(member.id)?.publication_count || 0,
+            exportById.get(member.id)?.price_count || 0
+          ];
+        })
+      ];
+      const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const today = new Date();
+      const dateName = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      link.href = objectUrl;
+      link.download = `membres-rich-farm-unity-${dateName}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      showMsg(feedbackId, 'Export CSV téléchargé avec succès.', 'success');
+    } catch(error){
+      console.error('Échec export des membres', error);
+      showMsg(feedbackId, 'Export impossible : ' + (error.message || 'erreur inconnue'), 'error');
+    } finally {
+      button.disabled = false;
+    }
+  };
 
   // ---- Forums ----
   const limiteSujetsForum = 20;
@@ -6021,7 +6264,7 @@
   async function chargerHistoriquePrix(period='30d'){
     const jours = parseInt(period, 10);
     const depuis = new Date(Date.now() - jours * 86400000).toISOString();
-    const {data, error} = await sb.from('prix_history').select('*').eq('produit', produitHistoriqueCourant).gte('created_at', depuis).order('created_at', {ascending:true});
+    const { data, error } = await sb.from('prix_history').select('id, produit, marche, prix, created_at').eq('produit', produitHistoriqueCourant).gte('created_at', depuis).order('created_at', {ascending:true});
     if(error){ document.getElementById('prixHistoryTable').innerHTML = '<div class="empty state-error">Historique indisponible</div>'; return; }
     const rows = data || [];
     document.getElementById('prixHistoryTable').innerHTML = rows.length ? '<table class="admin-table"><thead><tr><th>Date</th><th>Marché</th><th>Prix</th></tr></thead><tbody>' + rows.map(r => `<tr><td>${new Date(r.created_at).toLocaleString('fr-FR')}</td><td>${escapeHtml(r.marche || '-')}</td><td>${escapeHtml(r.prix)}</td></tr>`).join('') + '</tbody></table>' : '<div class="empty">Aucun historique sur cette période.</div>';
@@ -6102,9 +6345,7 @@
     if(!currentUser){ alert('Connectez-vous pour obtenir le badge vérifié.'); return; }
     btn.innerText='Chargement...'; btn.disabled=true; status.textContent='';
     try{
-      const profileName=[currentProfile?.prenom,currentProfile?.nom].filter(Boolean).join(' ').trim() || currentUser.email || 'Utilisateur';
-      const { data, error }=await sb.functions.invoke('payer-badge',{body:{user_id:currentUser.id,user_name:profileName}});
-      console.log('réponse payer-badge', data, error);
+      const { data, error }=await sb.functions.invoke('payer-badge');
       if(error) throw new Error(error.message || String(error));
       if(!data || !data.url){ throw new Error((data && (data.error || data.message)) || 'URL de paiement FedaPay manquante'); }
       window.location.href=data.url;
