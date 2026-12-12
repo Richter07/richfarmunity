@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rfu-cache-v5';
+const CACHE_NAME = 'rfu-cache-v6';
 const OFFLINE_URL = '/';
 
 self.addEventListener('install', (event) => {
@@ -13,6 +13,9 @@ self.addEventListener('install', (event) => {
         '/icon-192.png',
         '/icon-512.png',
         '/icon-512-maskable.png',
+        '/locales/fr.json',
+        '/locales/en.json',
+        '/locales/zh.json',
         '/photo-hero-1.jpg',
         '/photo-hero-2.jpg',
         '/photo-hero-3.jpg',

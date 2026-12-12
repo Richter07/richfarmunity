@@ -3,3 +3,13 @@ schedule = "0 5 * * 1,4"
 # Scheduled price updates run on Mondays and Thursdays.
 
 # The assistant edge function has been removed.
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+
+[functions.publish-scheduled-formations]
+verify_jwt = false
+
+[functions.admin-notify]
+verify_jwt = false

@@ -30,3 +30,7 @@
 ## Vérifications / opérations volontairement non effectuées
 
 Aucune commande `supabase login`, `supabase link`, `supabase db push`, `supabase functions deploy` ou `git push` n’a été exécutée. Les migrations et la fonction sont uniquement des fichiers locaux en attente de validation contre le schéma Supabase réel.
+
+## Mise à jour du 12 décembre 2026
+
+Le rapport ci-dessus décrit l’état constaté le 7 octobre 2026. Depuis, les migrations et la fonction `match-alerts` ont été intégrées au dépôt. Le schéma des notifications a été étendu pour prendre également en charge les notifications internes du site; `match-alerts` renseigne désormais les nouveaux champs de titre, message et lien. L’application des migrations et le déploiement des fonctions sur le projet Supabase distant n’ont pas été vérifiés.

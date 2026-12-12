@@ -9,15 +9,32 @@ function escapeHtml(str) {
   }[c]));
 }
 
+function absolutePublicImage(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value, SITE_URL);
+    if (url.protocol !== "https:" || url.username || url.password) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
-  const shareUrl = url.toString();
   const id = url.searchParams.get("id") || "";
   const typeParam = url.searchParams.get("type");
   const type = (typeParam === "formation" || typeParam === "publicite") ? typeParam : "publication";
 
   const view = type === "formation" ? "formations" : (type === "publicite" ? "formations" : "publications");
-  const destination = id ? `${SITE_URL}/?view=${view}&id=${encodeURIComponent(id)}` : `${SITE_URL}/?view=${view}`;
+  const destinationUrl = new URL("/", SITE_URL);
+  destinationUrl.searchParams.set("view", view);
+  if (id) destinationUrl.searchParams.set(type === "publicite" ? "publicite" : "id", id);
+  const destination = destinationUrl.toString();
+  const canonicalUrl = new URL("/share", SITE_URL);
+  if (type !== "publication") canonicalUrl.searchParams.set("type", type);
+  if (id) canonicalUrl.searchParams.set("id", id);
+  const shareUrl = canonicalUrl.toString();
 
   let titre = "Rĩch Farm Unity";
   let description = "Découvre Rĩch Farm Unity, la plateforme agricole béninoise.";
@@ -30,14 +47,16 @@ export async function onRequestGet(context) {
     try {
       const table = type === "formation" ? "formations" : (type === "publicite" ? "publicites" : "publications");
       const selectFields = type === "formation"
-        ? "titre,contenu,media_url,media_type"
+        ? "titre,contenu,description,media_url,media_type,image_url,images,status,publish_at"
         : type === "publicite"
         ? "annonceur,image_url,lien"
-        : "titre,description,prix,localisation,photos,photo_url";
+        : "titre,description,prix,localisation,photos,photo_url,type_annonce,created_at";
       const expiration = `or=${encodeURIComponent(`(expire_at.is.null,expire_at.gt.${new Date().toISOString()})`)}`;
       const filtre = type === "publicite"
         ? `&actif=is.true&${expiration}`
-        : (type === "formation" ? "" : `&approuve=is.true&statut_moderation=eq.publiee&${expiration}`);
+        : (type === "formation"
+          ? `&status=eq.published&publish_at=lte.${encodeURIComponent(new Date().toISOString())}`
+          : `&approuve=is.true&statut_moderation=eq.publiee&${expiration}`);
 
       const res = await fetch(
         `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}&select=${selectFields}${filtre}`,
@@ -49,11 +68,19 @@ export async function onRequestGet(context) {
         if (p) {
           if (type === "formation") {
             titre = p.titre || titre;
-            if (p.contenu) description = p.contenu.slice(0, 200);
-            if (p.media_url && p.media_type !== "video") image = p.media_url;
+            const shortDescription = p.description || p.contenu;
+            if (shortDescription) description = String(shortDescription).replace(/\s+/g, " ").slice(0, 200);
+            let images = p.images;
+            if (typeof images === "string") {
+              try { images = JSON.parse(images); } catch { images = []; }
+            }
+            const coverImage = Array.isArray(images) && images.length ? images[0] : p.image_url;
+            image = absolutePublicImage(coverImage) ||
+              (p.media_type !== "video" ? absolutePublicImage(p.media_url) : null) ||
+              DEFAULT_IMAGE;
           } else if (type === "publicite") {
             titre = p.annonceur || titre;
-            if (p.image_url) image = p.image_url;
+            image = absolutePublicImage(p.image_url) || DEFAULT_IMAGE;
           } else {
             titre = p.titre || titre;
             const bits = [];
@@ -61,22 +88,26 @@ export async function onRequestGet(context) {
             if (p.localisation) bits.push(`Lieu : ${p.localisation}`);
             if (p.description) bits.push(p.description);
             if (bits.length) description = bits.join(" · ");
-            const photo = (p.photos && p.photos.length > 0) ? p.photos[0] : p.photo_url;
-            if (photo) image = photo;
+            const photos = Array.isArray(p.photos) ? p.photos : [];
+            const photo = photos.length ? photos[0] : p.photo_url;
+            image = absolutePublicImage(photo) || DEFAULT_IMAGE;
           }
         }
       }
     } catch (e) {
-      // En cas d'erreur, on retombe sur les valeurs par défaut ci-dessus.
+      console.error("Could not build the share preview", e);
     }
   }
 
+  image = absolutePublicImage(image) || DEFAULT_IMAGE;
   const html = `<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
 <title>${escapeHtml(titre)} — Rĩch Farm Unity</title>
-<meta property="og:type" content="website">
+<link rel="canonical" href="${escapeHtml(shareUrl)}">
+<meta property="og:type" content="${type === "publicite" ? "website" : "article"}">
+<meta property="og:site_name" content="Rĩch Farm Unity">
 <meta property="og:title" content="${escapeHtml(titre)} — Rĩch Farm Unity">
 <meta property="og:description" content="${escapeHtml(description)}">
 <meta property="og:image" content="${escapeHtml(image)}">

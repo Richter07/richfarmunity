@@ -30,6 +30,9 @@ type NotificationInsert = {
   user_id: string;
   alerte_id: string;
   annonce_id: string;
+  titre: string;
+  message: string;
+  lien: string;
 };
 
 const PAGE_SIZE = 1000;
@@ -153,6 +156,9 @@ Deno.serve(async (request) => {
       user_id: alert.user_id,
       alerte_id: alert.id,
       annonce_id: announcement.id,
+      titre: "Nouvelle annonce correspondant à votre alerte",
+      message: `L'annonce « ${announcement.titre} » correspond à vos critères de recherche.`,
+      lien: `/?view=publications&id=${encodeURIComponent(announcement.id)}`,
     }));
 
   for (let offset = 0; offset < notifications.length; offset += PAGE_SIZE) {
