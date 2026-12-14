@@ -95,7 +95,7 @@
 
   /* ---------- HEADER / TABS (commun à tout le site) ---------- */
   header{
-    position:sticky; top:0; z-index:9999 !important;
+    position:sticky; top:0; z-index:1000 !important;
     background:linear-gradient(180deg, rgba(8,26,11,0.97), rgba(15,44,19,0.93));
     border-bottom:1px solid rgba(217,166,43,0.22);
     box-shadow:0 4px 24px rgba(0,0,0,0.18);
@@ -116,7 +116,7 @@
   nav.tabs{ display:flex; gap:4px; flex-wrap:wrap; }
   #map, .leaflet-container, .leaflet-map-pane, #carteInteractive { position:relative; z-index:10 !important; }
   nav a { white-space: nowrap; }
-  header { z-index:9999 !important; }
+  header { z-index:1000 !important; }
   nav.tabs button{
     position:relative;
     background:transparent; border:1px solid rgba(245,239,224,0.2); color:rgba(245,239,224,0.85);
@@ -143,8 +143,6 @@
     width:52px; height:52px; border-radius:14px; cursor:pointer; font-size:1.45rem; line-height:1; align-items:center; justify-content:center; flex-shrink:0;
   }
   @media (max-width:767px){
-    header{position:fixed;top:0;left:0;right:0;width:100%;}
-    body{padding-top:80px;}
     .menu-toggle{ display:flex; position:relative; z-index:10002; }
     .header-actions{ position:relative; z-index:10002; }
     nav.tabs{
@@ -160,7 +158,7 @@
       box-shadow:-16px 0 40px rgba(0,0,0,.24); overscroll-behavior:contain;
       -webkit-overflow-scrolling:touch;
     }
-    #menuOverlay{position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.5);display:none;}
+    #menuOverlay{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.5);display:none;}
     #menuOverlay.open{display:block;}
     nav.tabs.open{
       transform:translateX(0);
@@ -1769,12 +1767,7 @@
         <form id="formFormation">
           <input type="hidden" id="formationEditId" value="">
           <div class="field"><label for="formTitre">Titre</label><input type="text" id="formTitre" required></div>
-          <div class="field-row">
-            <div class="field"><label for="formTypeFormation">Type de formation</label><select id="formTypeFormation"><option value="">Sélectionner</option><option>Théorique</option><option>Pratique</option><option>Théorique et Pratique</option><option>En ligne</option></select></div>
-            <div class="field"><label for="formLieuFormation">Lieu de formation</label><input type="text" id="formLieuFormation" placeholder="Ex: Cotonou, Abomey-Calavi"></div>
-          </div>
-          <div class="field"><label for="formTypeCulture">Type de culture</label><input type="text" id="formTypeCulture" placeholder="Ex: Maïs, Manioc, Maraîchage"></div>
-          <div class="field"><label for="formPrix">Prix (optionnel)</label><input type="text" id="formPrix" placeholder="Ex : 5 000 FCFA, gratuit, à partir de 10 000 FCFA"></div>
+          <div class="field"><label for="formTypeFormation">Type de formation</label><select id="formTypeFormation"><option value="">Sélectionner</option><option>Théorique</option><option>Pratique</option><option>Théorique et Pratique</option><option>En ligne</option></select></div>
           <div class="field"><label for="formContenu">Description / contenu</label><textarea id="formContenu" required style="min-height:160px;"></textarea></div>
           <div class="field"><label for="formImageCouverture">Photos de la formation</label><input type="file" id="formImageCouverture" multiple accept="image/*"></div>
           <div class="field"><label for="formMedia">Photo ou vidéo (optionnel)</label><input type="file" id="formMedia" accept="image/*,video/*"></div>
@@ -2427,7 +2420,7 @@
     </div>
     <div class="footer-bottom">
       <span>© 2026 Rĩch Farm Unity — Rĩchinnov</span>
-      <span>Conçu à Abomey-Calavi, pour tout le Bénin</span>
+      <span>Conçu à Abomey-Calavi, pour tout le Bénin.</span>
     </div>
   </div>
 </footer>
@@ -2878,7 +2871,8 @@
 
   function showMsg(id, text, type){
     const el = document.getElementById(id);
-    el.textContent = text;
+    el.dataset.translationSource = String(text);
+    el.textContent = translateCatalogueMessage(text);
     el.className = 'msg ' + type;
   }
 
@@ -2894,8 +2888,43 @@
   const translationKeysByLanguageValue = {};
   const originalTextByNode = new WeakMap();
   const originalAttributesByElement = new WeakMap();
+  const translatableMessagePrefixes = [
+    ['Erreur photo : ', 'feedback.photoErrorPrefix'],
+    ['Erreur audio : ', 'feedback.audioErrorPrefix'],
+    ['Réponse non envoyée : ', 'feedback.replyErrorPrefix'],
+    ['Modification impossible : ', 'feedback.modificationErrorPrefix'],
+    ['Suppression impossible : ', 'feedback.deletionErrorPrefix'],
+    ['Impossible de valider ce prix : ', 'feedback.priceApprovalErrorPrefix'],
+    ['Impossible de refuser ce prix : ', 'feedback.priceRejectionErrorPrefix'],
+    ['Impossible de supprimer ce prix : ', 'feedback.priceDeletionErrorPrefix'],
+    ['Export impossible : ', 'feedback.exportErrorPrefix'],
+    ['Annonce modifiée !', 'feedback.adEdited'],
+    ['Annonce envoyée en modération !', 'feedback.adSentForModeration']
+  ];
   let currentLanguage = 'fr';
   let translationsReady = false;
+
+  function translateCatalogueMessage(value){
+    const source = String(value);
+    const trimmed = source.trim();
+    const key = translationKeysByLanguageValue.fr?.get(trimmed);
+    if(key){
+      const translated = languageCatalogues[currentLanguage]?.[key];
+      if(typeof translated === 'string'){
+        const leading = source.match(/^\s*/)?.[0] || '';
+        const trailing = source.match(/\s*$/)?.[0] || '';
+        return leading + translated + trailing;
+      }
+    }
+    const matchingPrefix = translatableMessagePrefixes.find(([prefix]) => source.startsWith(prefix));
+    if(matchingPrefix){
+      const translatedPrefix = languageCatalogues[currentLanguage]?.[matchingPrefix[1]];
+      if(typeof translatedPrefix === 'string'){
+        return translatedPrefix + source.slice(matchingPrefix[0].length);
+      }
+    }
+    return source;
+  }
 
   async function loadLanguageCatalogues(){
     const entries = await Promise.all(supportedLanguages.map(async language => {
@@ -2967,6 +2996,9 @@
     document.title = languageDocumentTitles[currentLanguage];
     document.querySelectorAll('body *').forEach(element => {
       if(element.id !== 'languageToggle') translateElement(element);
+    });
+    document.querySelectorAll('.msg[data-translation-source]').forEach(element => {
+      element.textContent = translateCatalogueMessage(element.dataset.translationSource);
     });
     const toggle = document.getElementById('languageToggle');
     if(toggle) toggle.textContent = '🌐 ' + languageShortNames[currentLanguage] + ' ▼';
@@ -3576,7 +3608,7 @@
     if(!container) return;
     const cached = lireCacheLocal('rfu_formations_cache');
     container.innerHTML = '<div class="empty state-loading" style="margin-bottom:12px;"><h3>Vous êtes hors connexion, affichage des données enregistrées</h3></div>' + (cached?.length
-      ? cached.map(f => `<div class="formation-card"><h3>${escapeHtml(f.titre || 'Formation')}</h3>${f.prix ? `<div class="pub-meta"><strong>Prix :</strong> ${escapeHtml(f.prix)}</div>` : ''}<p>${escapeHtml(f.description || f.contenu || '')}</p></div>`).join('')
+      ? cached.map(f => `<div class="formation-card"><h3>${escapeHtml(f.titre || 'Formation')}</h3><p>${escapeHtml(f.description || f.contenu || '')}</p></div>`).join('')
       : '<div class="empty state-empty"><h3>Aucune formation enregistrée</h3><p>Ouvrez les formations une première fois avec Internet.</p></div>');
   }
 
@@ -5930,7 +5962,7 @@
       const shareText = `🌾 ${f.titre}\n\n${f.contenu}\n\nVoir plus sur Rĩch Farm Unity :\n${shareUrl}`;
       const shareBtn = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><a href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">📤 Partager sur WhatsApp</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">Facebook</a><a href="https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(f.titre)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">Telegram</a></div>`;
       const adminBtns = (currentProfile && currentProfile.is_admin) ? `<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;"><button class="btn-outline-small" onclick="modifierFormation('${f.id}')">Modifier</button><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerFormation('${f.id}')">Supprimer</button></div>` : '';
-      const infosFormation = [f.type_formation ? '<span><strong>Type :</strong> ' + escapeHtml(f.type_formation) + '</span>' : '', f.lieu_formation ? '<span><strong>Lieu :</strong> ' + escapeHtml(f.lieu_formation) + '</span>' : '', f.type_culture ? '<span><strong>Culture :</strong> ' + escapeHtml(f.type_culture) + '</span>' : '', f.prix ? '<span><strong>Prix :</strong> ' + escapeHtml(f.prix) + '</span>' : ''].filter(Boolean).join(' · ');
+      const infosFormation = f.type_formation ? '<span><strong>Type :</strong> ' + escapeHtml(f.type_formation) + '</span>' : '';
       const descriptionFormation = f.description || f.contenu;
       const publicationDate = formatPublicationDate(f.publish_at);
       return `<div class="formation-card" id="formation-${escapeHtml(f.id)}"><span class="eyebrow">Rĩch Farm Unity</span><h3>${escapeHtml(f.titre)}</h3><div class="pub-footer">${escapeHtml(publicationDate)}</div>${infosFormation ? '<div class="formation-info pub-meta" style="margin-top:10px;">' + infosFormation + '</div>' : ''}<div class="formation-content">${formatLongText(descriptionFormation)}</div>${mediaHtml}${shareBtn}${adminBtns}</div>`;
@@ -6009,10 +6041,7 @@
     document.getElementById('formationEditId').value = data.id;
     document.getElementById('formTitre').value = data.titre;
     document.getElementById('formContenu').value = data.description || data.contenu;
-    document.getElementById('formPrix').value = data.prix || '';
     document.getElementById('formTypeFormation').value = data.type_formation || '';
-    document.getElementById('formLieuFormation').value = data.lieu_formation || '';
-    document.getElementById('formTypeCulture').value = data.type_culture || '';
     document.getElementById('formationPublicationMode').value = data.status === 'scheduled' ? 'scheduled' : 'now';
     document.getElementById('formationPublishAt').value = data.status === 'scheduled' ? toDateTimeLocal(data.publish_at) : '';
     document.getElementById('formationPublishAtField').style.display = data.status === 'scheduled' ? 'block' : 'none';
@@ -6483,10 +6512,7 @@
       titre: document.getElementById('formTitre').value.trim(),
       contenu: document.getElementById('formContenu').value.trim(),
       description: document.getElementById('formContenu').value.trim(),
-      prix: document.getElementById('formPrix').value.trim() || null,
       type_formation: document.getElementById('formTypeFormation').value,
-      lieu_formation: document.getElementById('formLieuFormation').value.trim(),
-      type_culture: document.getElementById('formTypeCulture').value.trim(),
       status: publicationMode === 'scheduled' ? 'scheduled' : 'published',
       publish_at: publicationMode === 'scheduled' ? plannedDate.toISOString() : new Date().toISOString()
     };
@@ -6511,7 +6537,6 @@
       showMsg('msgFormation', publicationMode === 'scheduled' ? 'Formation programmée !' : (editId ? 'Formation modifiée !' : 'Formation publiée !'), 'success');
       e.target.reset();
       document.getElementById('formationEditId').value = '';
-      document.getElementById('formPrix').value = '';
       document.getElementById('formationFormTitle').textContent = 'Publier une formation';
       document.getElementById('btnFormationSubmit').textContent = 'Publier';
       document.getElementById('formationPublicationMode').value = 'now';
@@ -6816,7 +6841,10 @@
     if(!ids.length){ zone.innerHTML='<div class="empty">Aucune conversation.</div>'; return; }
     const {data:profiles} = await sb.from('profiles').select('id,nom,prenom').in('id', ids);
     const noms = new Map((profiles || []).map(p => [p.id, `${p.prenom || ''} ${p.nom || ''}`.trim()]));
-    zone.innerHTML = ids.map(id => `<button class="admin-list-item" type="button" onclick="ouvrirChat('${id}', '${escapeHtml(noms.get(id) || 'Utilisateur')}')"><span>💬 ${escapeHtml(noms.get(id) || 'Utilisateur')}</span><span>›</span></button>`).join('');
+    zone.innerHTML = ids.map(id => {
+      const nom = noms.get(id) || 'Utilisateur';
+      return `<button class="admin-list-item" type="button" onclick="ouvrirChat('${id}', '${escapeHtml(nom)}')"><span>💬</span><span>${escapeHtml(nom)}</span><span>›</span></button>`;
+    }).join('');
   }
 
   function demanderAppel(vendeurId, page=''){ appelInterlocuteur=vendeurId; appelPage=page; document.getElementById('callPhone').textContent=''; document.getElementById('callBackdrop').style.display='flex'; }
