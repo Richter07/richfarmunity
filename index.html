@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.open-meteo.com https://api.openai.com; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>Rĩch Farm Unity — Bénin, terre connectée</title>
 <meta name="google-site-verification" content="v8ZEKWyuqfAcaiPynsZSwDQaX0bbhykWiLHx65PzXmY" />
 <meta property="og:title" content="Rĩch Farm Unity — Bénin, terre connectée">
@@ -208,11 +208,16 @@
   .header-popover-panel[hidden]{display:none;}
   .header-popover-option{display:block;width:100%;padding:10px 12px;border:0;border-radius:8px;background:transparent;color:var(--encre);text-align:left;font:inherit;cursor:pointer;}
   .header-popover-option:hover,.header-popover-option:focus-visible{background:var(--ivoire);}
+  #notificationsPanel{box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-width:min(380px,calc(100vw - 16px));}
   .notification-item{display:block;width:100%;padding:11px 12px;border:0;border-bottom:1px solid var(--bordure);background:#fff;text-align:left;color:var(--encre);font:inherit;cursor:pointer;}
+  .notification-item,.notification-item strong,.notification-item span,.notification-item small{box-sizing:border-box;word-break:break-word;white-space:normal;overflow-wrap:anywhere;}
   a.notification-item{text-decoration:none;}
   .notification-item:last-child{border-bottom:0;}
   .notification-item.unread{background:#f4f8f2;}
   .notification-item small{display:block;margin-top:4px;color:var(--encre-douce);}
+  @media(max-width:767px){
+    #notificationsPanel{position:fixed;top:var(--notifications-panel-top,8px);left:8px;right:8px;width:auto;min-width:0;max-width:calc(100vw - 16px);box-sizing:border-box;}
+  }
   .notification-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:4px;padding:0 4px;border-radius:999px;background:var(--rouge);color:#fff;font-size:.72rem;}
   .notification-count[hidden]{display:none;}
 
@@ -713,6 +718,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="stylesheet" href="agent.css">
 </head>
 <body>
 <div id="globalToast" role="alert" aria-live="assertive" style="position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:10000;display:none;max-width:min(92vw,640px);padding:14px 18px;border-radius:12px;background:#1a2e1a;color:white;box-shadow:0 8px 28px rgba(0,0,0,.3);"></div>
@@ -2981,6 +2987,7 @@
 
   function translateElement(element){
     if(!(element instanceof Element) || ['SCRIPT','STYLE'].includes(element.tagName)) return;
+    if(element.closest('#rfuAgent')) return;
     ['placeholder', 'title', 'aria-label', 'alt'].forEach(attribute => translateAttribute(element, attribute));
     if(element.tagName === 'TEXTAREA') return;
     [...element.childNodes].forEach(translateTextNode);
@@ -3018,6 +3025,7 @@
       catch(error){ console.warn('Impossible de mémoriser la préférence de langue', error); }
     }
     applyLanguageToPage();
+    document.dispatchEvent(new CustomEvent('rfu:languagechange', { detail: { language } }));
     document.getElementById('languageMenu').hidden = true;
     document.getElementById('languageToggle').setAttribute('aria-expanded', 'false');
     if(saveToProfile && window.currentUser && navigator.onLine){
@@ -3027,6 +3035,13 @@
   }
 
   const languageCataloguePromise = loadLanguageCatalogues();
+  window.RFU_AGENT_I18N_READY = languageCataloguePromise;
+  window.RFU_AGENT_TRANSLATE = (key, language = currentLanguage) => {
+    if(!supportedLanguages.includes(language)) throw new Error('Langue de traduction non prise en charge : ' + language);
+    const translated = languageCatalogues[language]?.[key];
+    if(typeof translated !== 'string') throw new Error('Traduction manquante pour la clé : ' + key);
+    return translated;
+  };
   languageCataloguePromise.then(() => {
     let storedLanguage = 'fr';
     try { storedLanguage = localStorage.getItem('rfu_language') || 'fr'; }
@@ -3038,10 +3053,13 @@
   });
 
   const languageObserver = new MutationObserver(records => {
-    records.forEach(record => record.addedNodes.forEach(node => {
-      if(node.nodeType === Node.TEXT_NODE) translateTextNode(node);
-      else if(node instanceof Element) translateElement(node);
-    }));
+    records.forEach(record => {
+      if(record.target instanceof Element && record.target.closest('#rfuAgent')) return;
+      record.addedNodes.forEach(node => {
+        if(node.nodeType === Node.TEXT_NODE) translateTextNode(node);
+        else if(node instanceof Element) translateElement(node);
+      });
+    });
   });
   languageObserver.observe(document.body, { childList: true, subtree: true });
 
@@ -3103,11 +3121,31 @@
     }).join('');
   }
 
+  function positionNotificationsPanel(){
+    const panel = document.getElementById('notificationsPanel');
+    if(window.matchMedia('(max-width: 767px)').matches){
+      const bellBottom = document.getElementById('notificationBell').getBoundingClientRect().bottom;
+      const headerBottom = document.querySelector('header').getBoundingClientRect().bottom;
+      panel.style.setProperty('--notifications-panel-top', `${Math.ceil(Math.max(bellBottom, headerBottom) + 8)}px`);
+    }else{
+      panel.style.removeProperty('--notifications-panel-top');
+    }
+  }
+  window.addEventListener('resize', () => {
+    if(!document.getElementById('notificationsPanel').hidden) positionNotificationsPanel();
+  });
+  window.addEventListener('scroll', () => {
+    if(!document.getElementById('notificationsPanel').hidden) positionNotificationsPanel();
+  }, { passive: true });
+
   document.getElementById('notificationBell').addEventListener('click', async () => {
     const panel = document.getElementById('notificationsPanel');
     panel.hidden = !panel.hidden;
     document.getElementById('notificationBell').setAttribute('aria-expanded', String(!panel.hidden));
-    if(!panel.hidden) await loadNotifications();
+    if(!panel.hidden){
+      positionNotificationsPanel();
+      await loadNotifications();
+    }
   });
   document.getElementById('notificationsList').addEventListener('click', async event => {
     const link = event.target.closest('[data-notification-id]');
@@ -6885,6 +6923,7 @@
   window.addEventListener('showView', () => setTimeout(chargerConversations, 100));
   setTimeout(chargerConversations, 500);
 </script>
-
+<script src="agent-config.js"></script>
+<script src="agent.js"></script>
 </body>
 </html>
