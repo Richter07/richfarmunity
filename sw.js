@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rfu-cache-v11';
+const CACHE_NAME = 'rfu-cache-v12';
 const OFFLINE_URL = '/';
 
 self.addEventListener('install', (event) => {

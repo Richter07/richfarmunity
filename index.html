@@ -457,6 +457,25 @@
   .avis-stars{ display:flex; gap:6px; font-size:2rem; }
   .avis-stars span{ cursor:pointer; color:rgba(184,134,11,0.25); transition:color .15s ease; }
   .avis-stars span.is-active{ color:var(--or); }
+  .site-rating-stars{display:flex;gap:8px;margin:12px 0;}
+  .site-rating-stars button{padding:0;border:0;background:transparent;color:#9b8e73;font-size:2rem;line-height:1;cursor:pointer;}
+  .site-rating-stars button.is-active{color:#d39b16;}
+  .site-rating-card{min-width:0;padding:16px 0;border-top:1px solid var(--bordure);}
+  .site-rating-card:first-child{border-top:0;}
+  .site-rating-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 20px;font-weight:600;}
+  .site-rating-average{color:#a57500;font-size:1.35rem;}
+  .formation-comments{margin-top:24px;padding-top:18px;border-top:1px solid var(--bordure);}
+  .formation-comments-form{display:grid;gap:10px;margin:12px 0 18px;}
+  .formation-comments-form input,.formation-comments-form textarea{width:100%;min-width:0;}
+  .formation-comments-list{display:grid;gap:12px;}
+  .formation-comment{min-width:0;padding:12px;border:1px solid var(--bordure);border-radius:10px;background:#fff;}
+  .formation-comment p{margin-top:6px;overflow-wrap:anywhere;white-space:pre-wrap;}
+  .rating-prompt-backdrop{position:fixed;inset:0;z-index:10020;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.62);}
+  .rating-prompt-backdrop.is-open{display:flex;}
+  .rating-prompt{position:relative;width:min(480px,100%);max-height:90vh;overflow:auto;padding:24px;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+  .rating-prompt h2{font-size:1.6rem;}
+  .rating-prompt .field{margin-top:12px;}
+  @media(max-width:600px){.rating-prompt{padding:20px}.site-rating-summary{align-items:flex-start;flex-direction:column;gap:4px}}
   .stars-display{ color:var(--or); font-size:0.85rem; letter-spacing:1px; }
   .desc-mode-btn{
     flex:1; min-height:44px; padding:10px 12px; border-radius:var(--rayon-champ); border:1.5px solid var(--bordure);
@@ -1230,6 +1249,18 @@
         <h2 style="margin-top:16px;">Soyez parmi les premiers connectés.</h2>
         <p>Semencier, vendeur d'outils, producteur, éleveur, transformateur, commerçant ou consommateur — créez votre compte et publiez votre première annonce.</p>
         <div style="margin-top:32px;"><a href="#" class="btn-primary" onclick="showView('compte'); return false;">Créer mon compte</a></div>
+      </div>
+    </section>
+
+    <section id="siteRatingsSection">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">RichFarmUnity</span>
+          <h2>Avis des utilisateurs</h2>
+        </div>
+        <div id="siteRatingsSummary" class="site-rating-summary"></div>
+        <div id="siteRatingsMessage" class="msg" role="status" aria-live="polite"></div>
+        <div id="siteRatingsList"></div>
       </div>
     </section>
 
@@ -2390,6 +2421,30 @@
 
 <div id="callBackdrop" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1001;padding:16px;align-items:center;justify-content:center;">
   <div class="card" style="width:min(420px,95vw);text-align:center;"><h3>Partager ton numéro ?</h3><p>Partagez votre numéro avec ce vendeur pendant 30 secondes.</p><div id="callPhone" style="font-size:1.1rem;font-weight:700;color:var(--vert-rich);margin:14px 0;"></div><div style="display:flex;gap:10px;justify-content:center;"><button class="btn-main" onclick="confirmerAppel(true)">Oui</button><button class="btn-outline-small" onclick="confirmerAppel(false)">Non</button></div></div>
+</div>
+
+<div class="rating-prompt-backdrop" id="siteRatingPrompt" role="dialog" aria-modal="true" aria-labelledby="siteRatingTitle">
+  <form class="rating-prompt" id="siteRatingForm">
+    <h2 id="siteRatingTitle">Notez RichFarmUnity</h2>
+    <p style="margin-top:8px;">Votre avis nous aide à améliorer la plateforme.</p>
+    <div class="field">
+      <label>Note (obligatoire)</label>
+      <div class="site-rating-stars" id="siteRatingStars" role="radiogroup" aria-label="Note de 1 à 5 étoiles">
+        <button type="button" data-rating-value="1" role="radio" aria-checked="false" aria-label="1 étoile">★</button>
+        <button type="button" data-rating-value="2" role="radio" aria-checked="false" aria-label="2 étoiles">★</button>
+        <button type="button" data-rating-value="3" role="radio" aria-checked="false" aria-label="3 étoiles">★</button>
+        <button type="button" data-rating-value="4" role="radio" aria-checked="false" aria-label="4 étoiles">★</button>
+        <button type="button" data-rating-value="5" role="radio" aria-checked="false" aria-label="5 étoiles">★</button>
+      </div>
+    </div>
+    <div class="field"><label for="siteRatingName">Nom (optionnel)</label><input id="siteRatingName" maxlength="100" autocomplete="name"></div>
+    <div class="field"><label for="siteRatingComment">Commentaire (optionnel)</label><textarea id="siteRatingComment" maxlength="1000" rows="4"></textarea></div>
+    <div id="siteRatingError" class="msg" role="alert" aria-live="polite"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+      <button type="submit" class="btn-main">Envoyer</button>
+      <button type="button" class="btn-outline-small" id="siteRatingLater">Plus tard</button>
+    </div>
+  </form>
 </div>
 
 <footer class="site-footer">
@@ -4563,6 +4618,318 @@
     const pleines = Math.round(moyenne);
     return '★'.repeat(pleines) + '☆'.repeat(5 - pleines);
   }
+  function getUiText(key, fallback){
+    try { return window.RFU_AGENT_TRANSLATE ? window.RFU_AGENT_TRANSLATE(key) : fallback; }
+    catch(error){
+      if(translationsReady) console.error('Traduction manquante pour ' + key, error);
+      return fallback;
+    }
+  }
+
+  const SITE_RATING_PROMPT_KEY = 'rfu_has_rated';
+  const RATING_DELAY_MS = 15 * 60 * 1000;
+  let selectedSiteRating = 0;
+  let siteUsageTime = 0;
+  let siteUsageLastTick = Date.now();
+  let siteRatingsRequestId = 0;
+
+  try{
+    localStorage.removeItem('rfu_site_ratings');
+    localStorage.removeItem('rfu_formation_comments');
+  } catch(error){ console.error('Nettoyage des anciens avis locaux impossible', error); }
+
+  function setInlineFeedback(element, message, type = ''){
+    if(!element) return;
+    element.textContent = message;
+    element.className = type ? 'msg ' + type : 'msg';
+  }
+  function getRatingSnoozeUntil(){
+    try { return Number(localStorage.getItem('rfu_rating_snooze_until')) || 0; }
+    catch(error){ console.error('Lecture du report de notation impossible', error); return 0; }
+  }
+  function setRatingSnoozeUntil(value){
+    try{
+      localStorage.setItem('rfu_rating_snooze_until', String(value));
+      return true;
+    } catch(error){
+      console.error('Enregistrement du report de notation impossible', error);
+      return false;
+    }
+  }
+  function formatLocalDate(value){
+    const date = new Date(value);
+    if(Number.isNaN(date.getTime())) return '';
+    const locale = languageLocales[currentLanguage] || languageLocales.fr;
+    return new Intl.DateTimeFormat(locale, { day:'2-digit', month:'long', year:'numeric' }).format(date);
+  }
+  async function renderSiteRatings(){
+    const summary = document.getElementById('siteRatingsSummary');
+    const list = document.getElementById('siteRatingsList');
+    if(!summary || !list) return;
+    const requestId = ++siteRatingsRequestId;
+    const message = document.getElementById('siteRatingsMessage');
+    setInlineFeedback(message, '');
+    summary.replaceChildren();
+    list.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
+    let result;
+    try{
+      result = await sb.from('site_ratings')
+        .select('id, rating, name, comment, created_at')
+        .order('created_at', { ascending: false });
+    } catch(error){
+      if(requestId !== siteRatingsRequestId) return;
+      console.error('Impossible de charger les avis du site', error);
+      list.replaceChildren();
+      setInlineFeedback(message, getUiText('reviews.loadingError', 'Impossible de charger les avis. Veuillez réessayer.'), 'error');
+      return;
+    }
+    const { data, error } = result;
+    if(requestId !== siteRatingsRequestId) return;
+    if(error){
+      console.error('Impossible de charger les avis du site', error);
+      list.replaceChildren();
+      setInlineFeedback(message, getUiText('reviews.loadingError', 'Impossible de charger les avis. Veuillez réessayer.'), 'error');
+      return;
+    }
+    const ratings = (data || []).slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const average = ratings.length ? ratings.reduce((total, item) => total + Number(item.rating), 0) / ratings.length : 0;
+    summary.innerHTML = ratings.length
+      ? `<span class="site-rating-average">${average.toFixed(1)}<span> / 5</span></span><span aria-label="${starsHtml(average)}">${starsHtml(average)}</span><span>${ratings.length}</span><span>avis</span>`
+      : '<span class="site-rating-average">0.0<span> / 5</span></span><span>0</span><span>avis</span>';
+    list.innerHTML = ratings.length ? ratings.map(item => `<article class="site-rating-card">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div><strong>${escapeHtml(item.name || getUiText('reviews.anonymous', 'Anonyme'))}</strong><div aria-label="${Number(item.rating)} étoiles" style="color:#a57500;margin-top:4px;">${starsHtml(Number(item.rating))}</div></div>
+        <time class="pub-footer" datetime="${escapeHtml(item.created_at)}">${escapeHtml(formatLocalDate(item.created_at))}</time>
+      </div>
+      ${item.comment ? `<p style="margin-top:8px;overflow-wrap:anywhere;white-space:pre-wrap;">${escapeHtml(item.comment)}</p>` : ''}
+      ${currentProfile && currentProfile.is_admin ? `<button type="button" class="btn-outline-small" data-delete-site-rating="${escapeHtml(item.id)}" style="margin-top:10px;border-color:var(--rouge);color:var(--rouge);">Supprimer</button>` : ''}
+    </article>`).join('') : '<p>Aucun avis pour le moment.</p>';
+  }
+  async function renderFormationComments(formationId){
+    const section = document.getElementById('formation-comments-' + formationId);
+    if(!section) return;
+    const list = section.querySelector('.formation-comments-list');
+    if(!list) return;
+    const status = document.getElementById('formation-comments-status-' + formationId);
+    const requestId = Number(section.dataset.commentsRequest || 0) + 1;
+    section.dataset.commentsRequest = String(requestId);
+    setInlineFeedback(status, '');
+    list.innerHTML = '<div class="empty state-loading"><h3>Chargement…</h3></div>';
+    let result;
+    try{
+      result = await sb.from('formation_comments')
+        .select('id, name, comment, created_at')
+        .eq('formation_id', String(formationId))
+        .order('created_at', { ascending: false });
+    } catch(error){
+      if(section.dataset.commentsRequest !== String(requestId)) return;
+      console.error('Impossible de charger les commentaires de la formation', formationId, error);
+      list.replaceChildren();
+      setInlineFeedback(status, getUiText('formationComments.loadingError', 'Impossible de charger les commentaires. Veuillez réessayer.'), 'error');
+      return;
+    }
+    const { data, error } = result;
+    if(section.dataset.commentsRequest !== String(requestId)) return;
+    if(error){
+      console.error('Impossible de charger les commentaires de la formation', formationId, error);
+      list.replaceChildren();
+      setInlineFeedback(status, getUiText('formationComments.loadingError', 'Impossible de charger les commentaires. Veuillez réessayer.'), 'error');
+      return;
+    }
+    const sorted = (data || []).slice().sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    list.innerHTML = sorted.length ? sorted.map(item => `<article class="formation-comment">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <strong>${escapeHtml(item.name || getUiText('reviews.anonymous', 'Anonyme'))}</strong>
+        <time class="pub-footer" datetime="${escapeHtml(item.created_at)}">${escapeHtml(formatLocalDate(item.created_at))}</time>
+      </div>
+      <p>${escapeHtml(item.comment)}</p>
+      ${currentProfile && currentProfile.is_admin ? `<button type="button" class="btn-outline-small" data-delete-formation-comment="${escapeHtml(item.id)}" data-formation-id="${escapeHtml(formationId)}" style="margin-top:10px;border-color:var(--rouge);color:var(--rouge);">Supprimer</button>` : ''}
+    </article>`).join('') : '<p>Aucun commentaire pour le moment, soyez le premier.</p>';
+  }
+  function siteRatingPromptOpen(open){
+    const modal = document.getElementById('siteRatingPrompt');
+    if(modal) modal.classList.toggle('is-open', open);
+  }
+  function hasAlreadyRated(){
+    try { return localStorage.getItem(SITE_RATING_PROMPT_KEY) === 'true'; }
+    catch(error){ console.error('Lecture du statut de notation impossible', error); return false; }
+  }
+  function updateSiteRatingStars(){
+    document.querySelectorAll('#siteRatingStars [data-rating-value]').forEach(button => {
+      const active = Number(button.dataset.ratingValue) <= selectedSiteRating;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-checked', String(Number(button.dataset.ratingValue) === selectedSiteRating));
+    });
+  }
+  function checkSiteRatingPrompt(){
+    if(hasAlreadyRated()) return;
+    const snoozeUntil = getRatingSnoozeUntil();
+    if(siteUsageTime >= Math.max(RATING_DELAY_MS, snoozeUntil)) siteRatingPromptOpen(true);
+  }
+  function updateSiteUsage(){
+    const now = Date.now();
+    if(!document.hidden) siteUsageTime += Math.max(0, now - siteUsageLastTick);
+    siteUsageLastTick = now;
+    try{
+      localStorage.setItem('rfu_usage_time', String(Math.floor(siteUsageTime)));
+    } catch(error){ console.error('Temps d’utilisation non sauvegardé', error); }
+    checkSiteRatingPrompt();
+  }
+  try{
+    siteUsageTime = Math.max(0, Number(localStorage.getItem('rfu_usage_time')) || 0);
+  } catch(error){ console.error('Lecture du temps d’utilisation impossible', error); }
+  window.siteUsageTimer = setInterval(updateSiteUsage, 1000);
+  document.addEventListener('visibilitychange', updateSiteUsage);
+  window.addEventListener('beforeunload', updateSiteUsage);
+  document.getElementById('siteRatingStars').addEventListener('click', event => {
+    const button = event.target.closest('[data-rating-value]');
+    if(!button) return;
+    selectedSiteRating = Number(button.dataset.ratingValue);
+    updateSiteRatingStars();
+    document.getElementById('siteRatingError').textContent = '';
+    document.getElementById('siteRatingError').className = 'msg';
+  });
+  document.getElementById('siteRatingLater').addEventListener('click', () => {
+    if(!setRatingSnoozeUntil(Math.floor(siteUsageTime + RATING_DELAY_MS))){
+      document.getElementById('siteRatingError').textContent = 'Impossible d’enregistrer votre choix sur cet appareil.';
+      document.getElementById('siteRatingError').className = 'msg error';
+      return;
+    }
+    siteRatingPromptOpen(false);
+  });
+  document.getElementById('siteRatingForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if(form.dataset.submitting === 'true') return;
+    const error = document.getElementById('siteRatingError');
+    if(!selectedSiteRating){
+      error.textContent = 'Choisissez une note de 1 à 5 étoiles.';
+      error.className = 'msg error';
+      return;
+    }
+    if(hasAlreadyRated()) { siteRatingPromptOpen(false); return; }
+    const submitButton = form.querySelector('button[type="submit"]');
+    form.dataset.submitting = 'true';
+    submitButton.disabled = true;
+    try{
+      let ratingStatusError = false;
+      const { error: insertError } = await sb.from('site_ratings').insert({
+        rating: selectedSiteRating,
+        name: document.getElementById('siteRatingName').value.trim() || null,
+        comment: document.getElementById('siteRatingComment').value.trim() || null
+      });
+      if(insertError) throw insertError;
+      try { localStorage.setItem(SITE_RATING_PROMPT_KEY, 'true'); }
+      catch(storageError){
+        console.error('Statut de notation non sauvegardé', storageError);
+        ratingStatusError = true;
+      }
+      form.reset();
+      selectedSiteRating = 0;
+      updateSiteRatingStars();
+      siteRatingPromptOpen(false);
+      await renderSiteRatings();
+      if(ratingStatusError){
+        setInlineFeedback(document.getElementById('siteRatingsMessage'), getUiText('rating.savedStatusError', 'Votre avis est enregistré, mais son statut n’a pas pu être mémorisé.'), 'error');
+      }
+    } catch(insertError){
+      console.error('Impossible d’envoyer l’avis du site', insertError);
+      error.textContent = getUiText('rating.insertError', 'Impossible d’envoyer votre avis. Vérifiez votre connexion et réessayez.');
+      error.className = 'msg error';
+    } finally{
+      form.dataset.submitting = 'false';
+      submitButton.disabled = false;
+    }
+  });
+  document.addEventListener('submit', async event => {
+    const form = event.target.closest('.formation-comments-form');
+    if(!form) return;
+    event.preventDefault();
+    if(form.dataset.submitting === 'true') return;
+    const formationId = form.dataset.formationId;
+    const textarea = form.querySelector('textarea');
+    const comment = textarea.value.trim();
+    const message = form.querySelector('.formation-comment-message');
+    if(!comment || comment.length > 500){
+      message.textContent = 'Le commentaire est obligatoire et limité à 500 caractères.';
+      message.className = 'msg error formation-comment-message';
+      return;
+    }
+    const submitButton = form.querySelector('button[type="submit"]');
+    form.dataset.submitting = 'true';
+    submitButton.disabled = true;
+    try{
+      const { error: insertError } = await sb.from('formation_comments').insert({
+        formation_id: formationId,
+        name: form.querySelector('input').value.trim() || null,
+        comment
+      });
+      if(insertError) throw insertError;
+      form.reset();
+      setInlineFeedback(message, '');
+      await renderFormationComments(formationId);
+    } catch(insertError){
+      console.error('Impossible d’envoyer le commentaire de la formation', formationId, insertError);
+      message.textContent = getUiText('formationComments.insertError', 'Impossible d’envoyer le commentaire. Vérifiez votre connexion et réessayez.');
+      message.className = 'msg error formation-comment-message';
+    } finally{
+      form.dataset.submitting = 'false';
+      submitButton.disabled = false;
+    }
+  });
+  document.addEventListener('click', async event => {
+    const ratingDelete = event.target.closest('[data-delete-site-rating]');
+    const commentDelete = event.target.closest('[data-delete-formation-comment]');
+    if(ratingDelete){
+      if(!currentProfile || !currentProfile.is_admin) return;
+      if(!confirm(getUiText('reviews.deleteConfirm', 'Supprimer cet avis ?'))) return;
+      ratingDelete.disabled = true;
+      try{
+        const { error: deleteError } = await sb.from('site_ratings').delete().eq('id', ratingDelete.dataset.deleteSiteRating);
+        if(deleteError) throw deleteError;
+        await renderSiteRatings();
+      } catch(deleteError){
+        console.error('Impossible de supprimer l’avis du site', deleteError);
+        setInlineFeedback(document.getElementById('siteRatingsMessage'), getUiText('reviews.deleteError', 'Impossible de supprimer cet avis. Vérifiez vos droits ou réessayez.'), 'error');
+      } finally{
+        if(ratingDelete.isConnected) ratingDelete.disabled = false;
+      }
+    }
+    if(commentDelete){
+      if(!currentProfile || !currentProfile.is_admin) return;
+      if(!confirm(getUiText('formationComments.deleteConfirm', 'Supprimer ce commentaire ?'))) return;
+      const formationId = commentDelete.dataset.formationId;
+      commentDelete.disabled = true;
+      try{
+        const { error: deleteError } = await sb.from('formation_comments')
+          .delete()
+          .eq('id', commentDelete.dataset.deleteFormationComment)
+          .eq('formation_id', formationId);
+        if(deleteError) throw deleteError;
+        await renderFormationComments(formationId);
+      } catch(deleteError){
+        console.error('Impossible de supprimer le commentaire de formation', formationId, deleteError);
+        setInlineFeedback(
+          document.getElementById('formation-comments-status-' + formationId),
+          getUiText('formationComments.deleteError', 'Impossible de supprimer ce commentaire. Vérifiez vos droits ou réessayez.'),
+          'error'
+        );
+      } finally{
+        if(commentDelete.isConnected) commentDelete.disabled = false;
+      }
+    }
+  });
+  document.addEventListener('rfu:languagechange', () => {
+    renderSiteRatings();
+    document.querySelectorAll('.formation-comments[id^="formation-comments-"]').forEach(section => {
+      renderFormationComments(section.id.slice('formation-comments-'.length));
+    });
+  });
+  window.addEventListener('storage', event => {
+    if(event.key === SITE_RATING_PROMPT_KEY && event.newValue === 'true') siteRatingPromptOpen(false);
+  });
+  renderSiteRatings();
+  checkSiteRatingPrompt();
 
   // ---- Boîte à suggestions ----
   document.getElementById('formSuggestion').addEventListener('submit', async (e) => {
@@ -4596,14 +4963,15 @@
       const auteur = profil ? (profil.prenom + ' ' + profil.nom) : 'Utilisateur';
       const date = s.created_at ? new Date(s.created_at).toLocaleDateString('fr-FR') : '';
       const statutColor = s.statut === 'traite' ? 'var(--vert-rich)' : (s.statut === 'lu' ? 'var(--or)' : 'var(--encre-douce)');
-      const reponseHtml = s.reponse_admin ? `<div style="margin-top:12px;padding:12px;border-left:3px solid var(--vert-rich);background:#F4F8F2;border-radius:8px;"><strong>Réponse de l’admin</strong><p style="margin-top:6px;">${escapeHtml(s.reponse_admin)}</p></div>` : '';
+      const aDejaRepondu = Boolean(s.reponse_admin && String(s.reponse_admin).trim());
+      const reponseHtml = aDejaRepondu ? `<div id="reponse-admin-affichee-${escapeHtml(s.id)}" style="margin-top:12px;padding:12px;border-left:3px solid var(--vert-rich);background:#F4F8F2;border-radius:8px;"><strong>Réponse de l’admin</strong><p style="margin-top:6px;">${escapeHtml(s.reponse_admin)}</p><button type="button" class="btn-outline-small" style="margin-top:10px;" onclick="modifierReponseSuggestion('${escapeHtml(s.id)}')">Modifier la réponse</button></div>` : '';
       return `<div class="pub-card">
         <p class="desc">${escapeHtml(s.contenu)}</p>
         ${reponseHtml}
         <div class="pub-footer">Par ${escapeHtml(auteur)}${profil && profil.telephone ? ' · ' + escapeHtml(profil.telephone) : ''} · ${date} · <span style="color:${statutColor};font-weight:600;">${escapeHtml(s.statut)}</span></div>
-        <div style="margin-top:10px;">
-          <textarea id="reponse-admin-${s.id}" placeholder="Répondre à cette suggestion…" style="width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--bordure);border-radius:8px;">${escapeHtml(s.reponse_admin || '')}</textarea>
-          <button class="btn-main" style="margin-top:8px;width:100%;" onclick="repondreSuggestion('${s.id}')">Envoyer la réponse</button>
+        <div id="reponse-admin-edition-${escapeHtml(s.id)}" style="margin-top:10px;"${aDejaRepondu ? ' hidden' : ''}>
+          <textarea id="reponse-admin-${escapeHtml(s.id)}" placeholder="Répondre à cette suggestion…" style="width:100%;min-height:72px;padding:10px 12px;border:1px solid var(--bordure);border-radius:8px;">${escapeHtml(s.reponse_admin || '')}</textarea>
+          <button type="button" class="btn-main" style="margin-top:8px;width:100%;" onclick="repondreSuggestion('${escapeHtml(s.id)}')">${aDejaRepondu ? 'Enregistrer la modification' : 'Envoyer la réponse'}</button>
         </div>
         <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-outline-small" onclick="changerStatutSuggestion('${s.id}', 'lu')">Marquer comme lu</button>
@@ -4613,6 +4981,20 @@
       </div>`;
     }).join('');
   }
+  window.modifierReponseSuggestion = function(id){
+    if(!currentProfile || !currentProfile.is_admin){
+      logSuggestionAdminAttempt('reply_attempt', id);
+      showMsg('msgSuggestionsAdmin', 'Accès réservé aux administrateurs.', 'error');
+      return;
+    }
+    const response = document.getElementById('reponse-admin-affichee-' + id);
+    const editor = document.getElementById('reponse-admin-edition-' + id);
+    const textarea = document.getElementById('reponse-admin-' + id);
+    if(!response || !editor || !textarea) return;
+    response.hidden = true;
+    editor.hidden = false;
+    textarea.focus();
+  };
   async function logSuggestionAdminAttempt(action, suggestionId){
     if(!currentUser) return;
     const key = `rfu-admin-denied-suggestions-${currentUser.id}`;
@@ -5996,15 +6378,27 @@
       } else if(mediaUrl){
         mediaHtml = `<img src="${mediaUrl}" alt="${escapeHtml(f.titre)}" style="width:100%;height:auto;max-height:420px;object-fit:contain;background:var(--ivoire-2);border-radius:10px;margin-top:12px;">`;
       }
-      const shareUrl = `https://richfarmunity.com/share?type=formation&id=${encodeURIComponent(f.id)}`;
-      const shareText = `🌾 ${f.titre}\n\n${f.contenu}\n\nVoir plus sur Rĩch Farm Unity :\n${shareUrl}`;
+      const shareUrl = `https://richfarmunity.com/formation/${encodeURIComponent(f.id)}.html`;
+      const shareText = `🌾 ${f.titre}\n\n${f.description || f.contenu || ''}\n\nVoir plus sur Rĩch Farm Unity :\n${shareUrl}`;
       const shareBtn = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><a href="https://wa.me/?text=${encodeURIComponent(shareText)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">📤 Partager sur WhatsApp</a><a href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">Facebook</a><a href="https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(f.titre)}" target="_blank" rel="noopener noreferrer" class="btn-outline-small">Telegram</a></div>`;
       const adminBtns = (currentProfile && currentProfile.is_admin) ? `<div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;"><button class="btn-outline-small" onclick="modifierFormation('${f.id}')">Modifier</button><button class="btn-outline-small" style="border-color:var(--rouge);color:var(--rouge);" onclick="supprimerFormation('${f.id}')">Supprimer</button></div>` : '';
       const infosFormation = f.type_formation ? '<span><strong>Type :</strong> ' + escapeHtml(f.type_formation) + '</span>' : '';
       const descriptionFormation = f.description || f.contenu;
       const publicationDate = formatPublicationDate(f.publish_at);
-      return `<div class="formation-card" id="formation-${escapeHtml(f.id)}"><span class="eyebrow">Rĩch Farm Unity</span><h3>${escapeHtml(f.titre)}</h3><div class="pub-footer">${escapeHtml(publicationDate)}</div>${infosFormation ? '<div class="formation-info pub-meta" style="margin-top:10px;">' + infosFormation + '</div>' : ''}<div class="formation-content">${formatLongText(descriptionFormation)}</div>${mediaHtml}${shareBtn}${adminBtns}</div>`;
+      const commentsHtml = `<section class="formation-comments" id="formation-comments-${escapeHtml(f.id)}">
+        <h4>Commentaires</h4>
+        <form class="formation-comments-form" data-formation-id="${escapeHtml(f.id)}">
+          <input type="text" maxlength="100" placeholder="Nom (optionnel)" aria-label="Nom (optionnel)">
+          <textarea maxlength="500" required rows="3" placeholder="Commentaire" aria-label="Commentaire"></textarea>
+          <div class="msg formation-comment-message" role="status" aria-live="polite"></div>
+          <button type="submit" class="btn-main">Envoyer</button>
+        </form>
+        <div class="msg formation-comments-status" id="formation-comments-status-${escapeHtml(f.id)}" role="status" aria-live="polite"></div>
+        <div class="formation-comments-list"></div>
+      </section>`;
+      return `<div class="formation-card" id="formation-${escapeHtml(f.id)}"><span class="eyebrow">Rĩch Farm Unity</span><h3>${escapeHtml(f.titre)}</h3><div class="pub-footer">${escapeHtml(publicationDate)}</div>${infosFormation ? '<div class="formation-info pub-meta" style="margin-top:10px;">' + infosFormation + '</div>' : ''}<div class="formation-content">${formatLongText(descriptionFormation)}</div>${mediaHtml}${shareBtn}${adminBtns}${commentsHtml}</div>`;
     }).join('');
+    data.forEach(formation => renderFormationComments(String(formation.id)));
     const requestedFormationId = new URLSearchParams(window.location.search).get('id');
     if(requestedFormationId){
       document.getElementById('formation-' + requestedFormationId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -6776,17 +7170,25 @@
     entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('is-visible'); });
   }, { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  function refreshUserGeneratedViews(){
+    renderSiteRatings();
+    document.querySelectorAll('.formation-comments[id^="formation-comments-"]').forEach(section => {
+      renderFormationComments(section.id.slice('formation-comments-'.length));
+    });
+  }
 
   sb.auth.onAuthStateChange((event) => {
     if(event === 'PASSWORD_RECOVERY'){ showRecoveryScreen(); return; }
     refreshSession().finally(() => {
       demarrerEcouteBadgesRealtime();
       refreshBadges();
+      refreshUserGeneratedViews();
     });
   });
   refreshSession().finally(() => {
     demarrerEcouteBadgesRealtime();
     refreshBadges();
+    refreshUserGeneratedViews();
   });
   window.badgeRefreshTimer = setInterval(() => { if(navigator.onLine) refreshBadges(); }, 30000);
 
