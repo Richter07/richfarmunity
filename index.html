@@ -108,6 +108,13 @@
     font-family:var(--font-titres); font-size:1.1rem; font-weight:600; color:var(--ivoire);
     display:flex; align-items:center; gap:10px; flex-shrink:0;
   }
+  .logo-hat-letter{ position:relative; display:inline-block; }
+  .logo-hat{
+    position:absolute; top:-1em; left:50%; display:none; width:1.08em; height:1.08em;
+    overflow:visible; transform:translateX(-50%) rotate(-18deg); transform-origin:75% 100%;
+    pointer-events:none;
+  }
+  html.seasonal-hat-visible .logo-hat{ display:block; }
   .logo .mark{ width:24px; height:24px; border-radius:50%; border:1.5px solid var(--or-clair); position:relative; flex-shrink:0; }
   .logo .mark::before, .logo .mark::after{ content:""; position:absolute; background:var(--or-clair); }
   .logo .mark::before{ width:1.4px; height:12px; top:5.5px; left:11px; transform:rotate(20deg);}
@@ -753,7 +760,7 @@
 </script>
 <header class="relative z-[9999]">
   <nav class="relative z-[9999]">
-    <a href="#" class="logo" onclick="showView('accueil'); return false;"><img src="https://richfarmunity.com/icon-192.png" alt="Rĩch Farm Unity" style="height:40px;width:auto;border-radius:6px;">Rĩch Farm Unity</a>
+    <a href="#" class="logo" aria-label="Rĩch Farm Unity" onclick="showView('accueil'); return false;"><img src="https://richfarmunity.com/icon-192.png" alt="Rĩch Farm Unity" style="height:40px;width:auto;border-radius:6px;"><span>R<span class="logo-hat-letter">ĩ<svg class="logo-hat" viewBox="0 0 20 18" aria-hidden="true" focusable="false"><path d="M3 13 5 8C6.6 4.5 9.1 2.4 12.8 2.1L14 13Z" fill="#d62828"/><path d="M2 12.5c4.1-1.6 9.8-1.6 15.8 0l-.4 3.2c-5.3-1.2-10.2-1.2-15 0Z" fill="#fff"/><circle cx="14.6" cy="2.6" r="2" fill="#fff"/></svg></span>ch Farm Unity</span></a>
     <nav class="tabs" id="menuMobile">
       <button data-view="accueil" class="active">Accueil</button>
       <button data-view="publications">Annonces</button>
@@ -805,6 +812,31 @@
     </div>
   </div>
 </header>
+<script>
+  (() => {
+    let updateTimer;
+    const hatLetter = document.querySelector('.logo-hat-letter').firstChild;
+    const updateHat = () => {
+      const now = new Date();
+      const month = now.getMonth();
+      const day = now.getDate();
+      const isHolidaySeason = (month === 11 && day >= 1) || (month === 0 && day <= 10);
+      document.documentElement.classList.toggle(
+        'seasonal-hat-visible',
+        isHolidaySeason
+      );
+      hatLetter.nodeValue = isHolidaySeason ? 'i' : 'ĩ';
+      window.clearTimeout(updateTimer);
+      const nextDay = new Date(now.getFullYear(), month, day + 1);
+      updateTimer = window.setTimeout(updateHat, nextDay.getTime() - now.getTime() + 50);
+    };
+    updateHat();
+    window.addEventListener('focus', updateHat);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) updateHat();
+    });
+  })();
+</script>
 <div id="menuOverlay" onclick="closeMenu()" aria-hidden="true"></div>
 
 
